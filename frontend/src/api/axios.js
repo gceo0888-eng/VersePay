@@ -6,45 +6,79 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Hardcoded mock data for demo mode
+// Rich mock data for demo mode
+const now = Date.now()
 const mockData = {
-  '/api/wallet/me': { balance: 100000.0, walletTag: '@bemd18_mock', currency: 'ORB' },
+  '/api/wallet/me': {
+    balance: 97280.50,
+    walletTag: '@bemd18_orb',
+    currency: 'ORB'
+  },
   '/api/notifications/unread-count': { count: 3 },
   '/api/notifications': {
     content: [
-      { id: '1', title: 'Money Received', message: 'You received 500 ORB from @john_doe', isRead: false, createdAt: new Date().toISOString() },
-      { id: '2', title: 'Money Received', message: 'You received 120 ORB from @alice', isRead: false, createdAt: new Date(Date.now() - 86400000).toISOString() },
+      { id: '1', title: 'Money Received', message: 'You received 2,500.00 ORB from @rahul_dev', isRead: false, createdAt: new Date(now - 1800000).toISOString() },
+      { id: '2', title: 'Money Received', message: 'You received 750.00 ORB from @alice_w', isRead: false, createdAt: new Date(now - 7200000).toISOString() },
+      { id: '3', title: 'Transfer Successful', message: 'You sent 1,200.00 ORB to @john_doe', isRead: false, createdAt: new Date(now - 86400000).toISOString() },
+      { id: '4', title: 'Money Received', message: 'You received 500.00 ORB from @priya_s', isRead: true, createdAt: new Date(now - 172800000).toISOString() },
+      { id: '5', title: 'Welcome!', message: 'Your Orb wallet has been created with 1,00,000 ORB.', isRead: true, createdAt: new Date(now - 604800000).toISOString() },
     ]
   },
   '/api/transactions': {
     content: [
-      { id: '1', direction: 'SENT', receiverWalletTag: '@elon_musk', amount: 50.0, createdAt: new Date().toISOString(), referenceId: 'REF-1' },
-      { id: '2', direction: 'RECEIVED', senderWalletTag: '@john_doe', amount: 500.0, createdAt: new Date(Date.now() - 86400000).toISOString(), referenceId: 'REF-2' },
-      { id: '3', direction: 'RECEIVED', senderWalletTag: '@alice', amount: 120.0, createdAt: new Date(Date.now() - 172800000).toISOString(), referenceId: 'REF-3' },
+      { id: '1', direction: 'RECEIVED', senderWalletTag: '@rahul_dev', amount: 2500.00, createdAt: new Date(now - 1800000).toISOString(), referenceId: 'TXN-A9F2E1', note: 'Dinner split' },
+      { id: '2', direction: 'SENT', receiverWalletTag: '@john_doe', amount: 1200.00, createdAt: new Date(now - 86400000).toISOString(), referenceId: 'TXN-B3C7D4', note: 'Rent share' },
+      { id: '3', direction: 'RECEIVED', senderWalletTag: '@alice_w', amount: 750.00, createdAt: new Date(now - 172800000).toISOString(), referenceId: 'TXN-E5F8A2', note: '' },
+      { id: '4', direction: 'SENT', receiverWalletTag: '@priya_s', amount: 350.00, createdAt: new Date(now - 259200000).toISOString(), referenceId: 'TXN-D1E9C3', note: 'Coffee' },
+      { id: '5', direction: 'RECEIVED', senderWalletTag: '@priya_s', amount: 500.00, createdAt: new Date(now - 345600000).toISOString(), referenceId: 'TXN-F7A4B6', note: 'Birthday gift' },
     ],
     totalPages: 1
   },
-  '/api/wallet/qr': { qrCode: '' } // Handled separately or mocked empty
+  '/api/wallet/qr': { qrCode: '' },
+  '/api/users/me': { id: 'demo-123', username: 'bemd18', email: 'bemd@demo.com', fullName: 'Mitesh Demo' },
 }
 
 // Request Interceptor
 api.interceptors.request.use(async (config) => {
   const { token, isDemo } = useAuthStore.getState()
-  
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
 
-  // Intercept and return mock data if in demo mode
+  // Mock responses for demo mode
   if (isDemo && config.url) {
-    // Artificial delay for realism
-    await new Promise(r => setTimeout(r, 600))
+    await new Promise(r => setTimeout(r, 400 + Math.random() * 300))
 
-    if (config.url === '/api/transactions/send') {
-      return Promise.reject({ config, isMock: true, data: { data: { id: '99', direction: 'SENT', amount: JSON.parse(config.data).amount, receiverWalletTag: JSON.parse(config.data).receiverWalletTag } } })
+    // Handle POST /send
+    if (config.url.includes('/api/transactions/send')) {
+      const body = JSON.parse(config.data)
+      return Promise.reject({
+        config,
+        isMock: true,
+        data: {
+          data: {
+            id: 'TX-' + Math.random().toString(36).substr(2, 8),
+            direction: 'SENT',
+            amount: body.amount,
+            receiverWalletTag: body.receiverWalletTag,
+            referenceId: 'TXN-' + Math.random().toString(36).substr(2, 6).toUpperCase(),
+            createdAt: new Date().toISOString(),
+          }
+        }
+      })
     }
-    
-    // Find matching mock data
+
+    // Handle PUT (notifications, profile)
+    if (config.method === 'put') {
+      if (config.url.includes('/api/users/me')) {
+        const body = JSON.parse(config.data)
+        return Promise.reject({ config, isMock: true, data: { data: { ...mockData['/api/users/me'], ...body } } })
+      }
+      return Promise.reject({ config, isMock: true, data: { data: {} } })
+    }
+
+    // Handle GET endpoints
     const matchKey = Object.keys(mockData).find(key => config.url.includes(key))
     if (matchKey) {
       return Promise.reject({ config, isMock: true, data: { data: mockData[matchKey] } })
@@ -54,7 +88,7 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
-// Response Interceptor (to catch mock rejections and return them as successful responses)
+// Response interceptor — handle mock rejections and real 401 refresh
 let isRefreshing = false
 let failedQueue = []
 
@@ -69,7 +103,7 @@ const processQueue = (error, token = null) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // If it's a mocked response, resolve it as successful data
+    // Resolve mock rejections as successful responses
     if (error.isMock) {
       return Promise.resolve({ data: { success: true, data: error.data.data } })
     }
@@ -92,7 +126,7 @@ api.interceptors.response.use(
     isRefreshing = true
 
     try {
-      const refreshToken = useAuthStore.getState().refreshToken
+      const { refreshToken } = useAuthStore.getState()
       if (!refreshToken) throw new Error('No refresh token')
 
       const res = await axios.post(
@@ -101,7 +135,9 @@ api.interceptors.response.use(
       )
 
       const newToken = res.data.data.accessToken
+      const newRefresh = res.data.data.refreshToken
       useAuthStore.getState().setToken(newToken)
+      if (newRefresh) useAuthStore.getState().setRefreshToken?.(newRefresh)
 
       processQueue(null, newToken)
       originalRequest.headers.Authorization = `Bearer ${newToken}`

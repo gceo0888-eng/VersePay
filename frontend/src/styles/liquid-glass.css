@@ -86,6 +86,31 @@
   box-shadow: 0 16px 34px rgba(0, 102, 214, 0.22);
 }
 
+/* Rolling Balance Counter */
+.lg-rolling-balance {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  border-radius: 12px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  transition: color 0.25s ease, text-shadow 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lg-rolling-balance.is-glow-up {
+  color: #dcfce7;
+  background: rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.14);
+  text-shadow: 0 0 14px rgba(110, 231, 183, 0.55);
+}
+
+.lg-rolling-balance.is-glow-down {
+  color: #fee2e2;
+  background: rgba(244, 63, 94, 0.22);
+  box-shadow: 0 0 0 6px rgba(244, 63, 94, 0.14);
+  text-shadow: 0 0 14px rgba(253, 164, 175, 0.55);
+}
+
 .lg-balance-actions {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -510,8 +535,13 @@
   .lg-pill-thumb,
   .lg-pill-btn,
   .lg-pack-card,
-  .lg-service-item {
+  .lg-service-item,
+  .lg-rolling-balance,
+  .lg-rolling-balance.is-glow-up,
+  .lg-rolling-balance.is-glow-down {
     animation: none;
     transition: none;
+    box-shadow: none;
+    text-shadow: none;
   }
 }

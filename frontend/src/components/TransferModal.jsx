@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 
 const PRESETS = [10000, 25000, 50000, 100000, 250000, 500000];
 
-export default function TransferModal({ open, onClose, onSubmitTransfer }) {
+export default function TransferModal({ open, onClose, onRequestSecurity }) {
   const [phone, setPhone] = useState('081234567890');
   const [amount, setAmount] = useState(25000);
   const [note, setNote] = useState('Transfer VersePay');
@@ -14,12 +14,14 @@ export default function TransferModal({ open, onClose, onSubmitTransfer }) {
   function handleSubmit(e) {
     e.preventDefault();
     if (!phone.trim() || numericAmount <= 0) return;
-    onSubmitTransfer?.({
+    const cleanNote = note.trim() || 'Transfer VersePay';
+    onClose?.();
+    onRequestSecurity?.({
       recipient: phone.trim(),
       amount: numericAmount,
-      note: note.trim() || 'Transfer VersePay',
+      note: cleanNote,
+      source: 'transfer',
     });
-    onClose?.();
   }
 
   return (
@@ -72,7 +74,7 @@ export default function TransferModal({ open, onClose, onSubmitTransfer }) {
           />
 
           <button type="submit" className="lg-btn-primary">
-            Kirim Transfer
+            Lanjut Verifikasi
           </button>
         </div>
       </form>

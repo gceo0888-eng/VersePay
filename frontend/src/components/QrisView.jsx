@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatIDR } from '../utils/versePayFormat';
 
 function buildQrMatrix(seedText = 'VERSEPAY') {
@@ -40,11 +40,90 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
   const [mode, setMode] = useState('display'); // 'display' | 'scan'
   const [dynamicAmount, setDynamicAmount] = useState('');
   const [scanPayload, setScanPayload] = useState('WARUNG-KOPI-VERSEPAY-01');
+  const [cameraState, setCameraState] = useState('idle'); // 'idle' | 'active' | 'fallback'
+  const [cameraMessage, setCameraMessage] = useState('');
+
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
 
   const payloadText =
     wallet?.qrPayload || `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
 
   const matrixCells = useMemo(() => buildQrMatrix(payloadText), [payloadText]);
+
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }
+
+  useEffect(() => {
+    if (mode !== 'scan') {
+      stopCamera();
+      setCameraState('idle');
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function startCamera() {
+      if (!navigator?.mediaDevices?.getUserMedia) {
+        setCameraState('fallback');
+        setCameraMessage('Browser tidak mendukung akses kamera langsung.');
+        return;
+      }
+
+      setCameraState('idle');
+      setCameraMessage('Meminta izin kamera...');
+
+      try {
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraState('active');
+        setCameraMessage('');
+      } catch (err) {
+        if (cancelled) return;
+        setCameraState('fallback');
+        setCameraMessage(
+          err?.name === 'NotAllowedError'
+            ? 'Izin kamera ditolak. Gunakan input kode merchant di bawah.'
+            : 'Kamera tidak tersedia di perangkat ini. Gunakan input kode merchant.'
+        );
+      }
+    }
+
+    startCamera();
+
+    return () => {
+      cancelled = true;
+      stopCamera();
+    };
+  }, [mode]);
 
   function handleUpdateQr(e) {
     e.preventDefault();
@@ -54,6 +133,7 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
   function handleSimulateScan(e) {
     e.preventDefault();
     const target = scanPayload.trim() || 'MERCHANT-VERSEPAY-DEMO';
+    stopCamera();
     onScanPay?.(target);
   }
 
@@ -64,7 +144,6 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
         <p className="lg-subtitle">Tunjukkan kode QRIS atau pindai merchant untuk bayar</p>
       </div>
 
-      {/* Switcher ditempatkan di alur normal agar tidak menutupi QR */}
       <div className="lg-qris-inline-wrap">
         <div className="lg-qris-switcher" role="tablist" aria-label="Mode QRIS">
           <button
@@ -143,14 +222,24 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
           style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
         >
           <div className="lg-scan-viewport">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="lg-scan-video"
+              style={{ display: cameraState === 'active' ? 'block' : 'none' }}
+            />
             <div className="lg-scan-reticle" />
             <div className="lg-bio-laser" />
-            <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', color: '#ffffff' }}>
-              <div style={{ fontWeight: 800, fontSize: 14 }}>Simulasi Kamera QRIS</div>
-              <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>
-                Arahkan ke kode merchant atau uji pembayaran demo
+            {cameraState !== 'active' && (
+              <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', color: '#ffffff' }}>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>Kamera QRIS</div>
+                <div style={{ fontSize: 12, opacity: 0.88, marginTop: 4 }}>
+                  {cameraMessage || 'Menyiapkan kamera...'}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <form onSubmit={handleSimulateScan} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

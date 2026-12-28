@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const DEMO_PIN = '123456';
 const KEY_ROWS = [
   ['1', '2', '3'],
   ['4', '5', '6'],
@@ -29,14 +28,15 @@ function formatIDR(amount = 0) {
 export default function SecurityPinModal({
   open,
   pendingTx,
+  expectedPin = '123456',
+  biometricEnabled = true,
   onClose,
   onVerified,
 }) {
   const [pin, setPin] = useState('');
   const [bouncingIndex, setBouncingIndex] = useState(-1);
-  const [status, setStatus] = useState('idle'); // 'idle' | 'error' | 'scanning' | 'success'
+  const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
-
   const timersRef = useRef([]);
 
   function clearTimers() {
@@ -67,7 +67,7 @@ export default function SecurityPinModal({
     triggerHaptic(25);
     schedule(() => {
       onVerified?.(pendingTx, method);
-    }, 260);
+    }, 240);
   }
 
   function handleDigit(digit) {
@@ -83,10 +83,10 @@ export default function SecurityPinModal({
 
     schedule(() => {
       setBouncingIndex((curr) => (curr === idx ? -1 : curr));
-    }, 240);
+    }, 220);
 
     if (nextPin.length === 6) {
-      if (nextPin === DEMO_PIN) {
+      if (nextPin === expectedPin) {
         schedule(() => completeVerification('pin'), 140);
       } else {
         triggerHaptic([30, 40, 30]);
@@ -110,13 +110,18 @@ export default function SecurityPinModal({
   }
 
   function handleBiometric() {
+    if (!biometricEnabled) {
+      setStatus('error');
+      setMessage('Biometrik nonaktif. Aktifkan di menu Profile.');
+      return;
+    }
     if (status === 'scanning' || status === 'success') return;
     triggerHaptic(18);
     setStatus('scanning');
     setMessage('Memindai Face ID / Sidik Jari...');
     schedule(() => {
       completeVerification('biometric');
-    }, 1050);
+    }, 1000);
   }
 
   return (
@@ -127,20 +132,14 @@ export default function SecurityPinModal({
         if (status !== 'scanning' && status !== 'success') onClose?.();
       }}
     >
-      <div
-        className="lg-sheet lg-security-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Verifikasi Keamanan VersePay"
-      >
+      <div className="lg-sheet lg-security-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="lg-sheet-handle" />
 
         <div className="lg-security-head">
           <div>
             <div className="lg-security-title">Verifikasi Keamanan</div>
             <div className="lg-security-sub">
-              {pendingTx.note || 'Transaksi Keluar'} • <strong>{pendingTx.recipient}</strong>
+              {pendingTx.note} • <strong>{pendingTx.recipient}</strong>
             </div>
           </div>
           <button
@@ -165,8 +164,6 @@ export default function SecurityPinModal({
                 <path d="M16.5 4.2A9 9 0 0 1 21 12v1" />
                 <path d="M7.5 12a4.5 4.5 0 0 1 8.8-1.3" />
                 <path d="M12 15v6" />
-                <path d="M8 17.5c0 2 1.2 3.5 2.5 3.5" />
-                <path d="M16 17.5c0 2-1.2 3.5-2.5 3.5" />
               </svg>
             </div>
             <div className="lg-bio-label">Memindai Face ID / Sidik Jari...</div>
@@ -174,24 +171,18 @@ export default function SecurityPinModal({
         ) : (
           <div
             className={`lg-pin-dots ${status === 'error' ? 'is-error' : ''} ${status === 'success' ? 'is-success' : ''}`}
-            aria-label={`PIN terisi ${pin.length} dari 6 digit`}
           >
-            {Array.from({ length: 6 }).map((_, idx) => {
-              const filled = idx < pin.length;
-              const bouncing = bouncingIndex === idx;
-              return (
-                <span
-                  key={idx}
-                  className={`lg-pin-dot ${filled ? 'is-filled' : ''} ${bouncing ? 'is-bounce' : ''}`}
-                />
-              );
-            })}
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <span
+                key={idx}
+                className={`lg-pin-dot ${idx < pin.length ? 'is-filled' : ''} ${bouncingIndex === idx ? 'is-bounce' : ''}`}
+              />
+            ))}
           </div>
         )}
 
         <div
           className={`lg-pin-feedback ${status === 'error' ? 'is-error' : ''} ${status === 'success' ? 'is-success' : ''}`}
-          aria-live="polite"
         >
           {message || 'Masukkan PIN 6-digit atau gunakan biometrik'}
         </div>
@@ -208,23 +199,19 @@ export default function SecurityPinModal({
                       className="lg-key-btn lg-key-bio"
                       onClick={handleBiometric}
                       disabled={status === 'scanning' || status === 'success'}
-                      aria-label="Verifikasi Biometrik Face ID atau Sidik Jari"
-                      title="Face ID / Sidik Jari"
+                      aria-label="Face ID atau Sidik Jari"
                     >
-                      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9">
                         <path d="M9 3H6a3 3 0 0 0-3 3v3" />
                         <path d="M15 3h3a3 3 0 0 1 3 3v3" />
                         <path d="M9 21H6a3 3 0 0 1-3-3v-3" />
                         <path d="M15 21h3a3 3 0 0 0 3-3v-3" />
                         <path d="M12 8a4 4 0 0 0-4 4v1.5" />
-                        <path d="M16 12a4 4 0 0 0-4-4" />
                         <path d="M12 12v4.5" />
-                        <path d="M8.5 16.5c.8 1.2 2 1.8 3.5 1.8" />
                       </svg>
                     </button>
                   );
                 }
-
                 if (key === 'del') {
                   return (
                     <button
@@ -233,13 +220,11 @@ export default function SecurityPinModal({
                       className="lg-key-btn lg-key-action"
                       onClick={handleBackspace}
                       disabled={status === 'scanning' || status === 'success'}
-                      aria-label="Hapus digit PIN"
                     >
                       ⌫
                     </button>
                   );
                 }
-
                 return (
                   <button
                     key={key}
@@ -256,7 +241,7 @@ export default function SecurityPinModal({
           ))}
         </div>
 
-        <div className="lg-pin-hint">PIN Demo: 123456</div>
+        <div className="lg-pin-hint">PIN Demo: {expectedPin}</div>
       </div>
     </div>
   );

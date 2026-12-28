@@ -229,14 +229,20 @@ export default function App() {
           )}
           <LandingAuthView
             wallet={wallet}
-            onLogin={({ owner, phone }) => {
+            savedPin={demoState.pin}
+            onCompleteAuth={({ mode, phone, pin }) => {
               updateDemoField((prev) => ({
                 ...prev,
                 loggedIn: true,
-                wallet: { ...prev.wallet, owner, phone },
+                pin,
+                wallet: {
+                  ...prev.wallet,
+                  phone,
+                  owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
+                },
               }));
               setActiveTab('home');
-              setNotice(`Selamat datang kembali, ${owner}`);
+              setNotice(mode === 'register' ? 'Akun VersePay berhasil didaftarkan' : 'Login VersePay berhasil');
             }}
           />
         </div>

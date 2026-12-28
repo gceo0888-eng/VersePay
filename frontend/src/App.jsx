@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import api from './api/axios';
-import { resetDemoState } from './api/demoMode';
 import LiquidGlassNav from './components/LiquidGlassNav';
 import ProfileView from './components/ProfileView';
 import PaymentsView from './components/PaymentsView';
@@ -21,6 +20,18 @@ const HOME_SERVICES = [
   { id: 'split', label: 'Split Bill', badge: '÷' },
   { id: 'vault', label: 'Tabungan', badge: '%' },
 ];
+
+function clearDemoStorageFallback() {
+  try {
+    Object.keys(localStorage).forEach((key) => {
+      if (key.toLowerCase().includes('versepay') || key.toLowerCase().includes('demo')) {
+        localStorage.removeItem(key);
+      }
+    });
+  } catch {
+    // Abaikan jika storage dibatasi
+  }
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
@@ -101,8 +112,8 @@ export default function App() {
   }
 
   async function handleResetDemo() {
-    resetDemoState();
-    setNotice('Data demo direset ke Rp 100.000');
+    clearDemoStorageFallback();
+    setNotice('Data demo lokal dibersihkan. Muat ulang halaman untuk nilai awal.');
     await refreshState();
   }
 

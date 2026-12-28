@@ -10,14 +10,7 @@ import TransferModal from './components/TransferModal';
 import RollingBalanceCounter from './components/RollingBalanceCounter';
 import SecurityPinModal from './components/SecurityPinModal';
 import ReceiptModal from './components/ReceiptModal';
-
-function formatIDR(amount = 0) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+import { formatIDR } from './utils/versePayFormat';
 
 const HOME_SHORTCUTS = [
   { id: 'pulsa', label: 'Pulsa', badge: 'TEL', tab: 'payments' },
@@ -109,6 +102,8 @@ export default function App() {
     setPendingSecurityTx({
       recipient: tx.recipient,
       amount: numericAmount,
+      baseAmount: Number(tx.baseAmount ?? numericAmount),
+      adminFee: Number(tx.adminFee ?? 0),
       note: tx.note || 'Transaksi Keluar',
       source: tx.source || 'payments',
     });
@@ -118,6 +113,7 @@ export default function App() {
     setPendingSecurityTx(null);
     const res = await api.post('/api/transactions/send', {
       amount: Number(tx.amount),
+      adminFee: Number(tx.adminFee || 0),
       recipient: tx.recipient,
       note: tx.note,
       authMethod,
@@ -133,6 +129,7 @@ export default function App() {
       id: res?.data?.transaction?.id || `VP-${Date.now().toString().slice(-6)}`,
       recipient: tx.recipient,
       amount: Number(tx.amount),
+      adminFee: Number(tx.adminFee || 0),
       note: tx.note,
       authMethod,
       createdAt: new Date().toISOString(),
@@ -149,6 +146,8 @@ export default function App() {
     handleRequestSecurity({
       recipient: payload,
       amount: 15000,
+      baseAmount: 15000,
+      adminFee: 0,
       note: 'Pembayaran QRIS',
       source: 'qris',
     });
@@ -287,7 +286,11 @@ export default function App() {
 
         {activeTab === 'history' && (
           <div key="history" className="lg-view-enter">
-            <HistoryView transactions={transactions} />
+            <HistoryView
+              transactions={transactions}
+              onRepeatTransaction={handleRequestSecurity}
+              onNotice={setNotice}
+            />
           </div>
         )}
 
@@ -332,6 +335,8 @@ export default function App() {
         receipt={receipt}
         onClose={() => setReceipt(null)}
         onViewHistory={() => setActiveTab('history')}
+        onRepeat={handleRequestSecurity}
+        onNotice={setNotice}
       />
 
       <LiquidGlassNav activeTab={activeTab} onChange={setActiveTab} />

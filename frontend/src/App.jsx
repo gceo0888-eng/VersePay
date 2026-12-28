@@ -17,14 +17,14 @@ function formatIDR(amount = 0) {
 }
 
 const HOME_SHORTCUTS = [
-  { id: 'pulsa', label: 'Pulsa', badge: 'TEL' },
-  { id: 'pln', label: 'Token PLN', badge: '⚡' },
-  { id: 'dana', label: 'DANA', badge: 'DN' },
-  { id: 'gopay', label: 'GoPay', badge: 'GP' },
-  { id: 'ff', label: 'Free Fire', badge: 'FF' },
-  { id: 'data', label: 'Paket Data', badge: '5G' },
-  { id: 'internet', label: 'Internet', badge: 'NET' },
-  { id: 'emoney', label: 'E-Toll', badge: 'CRD' },
+  { id: 'pulsa', label: 'Pulsa', badge: 'TEL', tab: 'payments' },
+  { id: 'pln', label: 'Token PLN', badge: '⚡', tab: 'payments' },
+  { id: 'dana', label: 'DANA', badge: 'DN', tab: 'payments' },
+  { id: 'gopay', label: 'GoPay', badge: 'GP', tab: 'payments' },
+  { id: 'ff', label: 'Free Fire', badge: 'FF', tab: 'payments' },
+  { id: 'data', label: 'Paket Data', badge: '5G', tab: 'payments' },
+  { id: 'internet', label: 'Internet', badge: 'NET', tab: 'payments' },
+  { id: 'pdam', label: 'Air PDAM', badge: 'H2O', tab: 'payments' },
 ];
 
 function clearDemoStorageFallback() {
@@ -41,6 +41,7 @@ function clearDemoStorageFallback() {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
+  const [paymentSeed, setPaymentSeed] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -129,13 +130,13 @@ export default function App() {
     <div className="lg-app">
       <div className="lg-container">
         {notice && (
-          <div className="lg-surface" style={{ fontSize: 13, padding: '11px 14px' }}>
+          <div className="lg-surface lg-view-enter" style={{ fontSize: 13, padding: '11px 14px' }}>
             {notice}
           </div>
         )}
 
         {activeTab === 'home' && (
-          <>
+          <div key="home" className="lg-view-enter">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>VersePay</div>
@@ -182,7 +183,14 @@ export default function App() {
             <section className="lg-surface">
               <div className="lg-section-head">
                 <div style={{ fontWeight: 700, fontSize: 14.5 }}>Layanan Populer</div>
-                <button type="button" className="lg-link-btn" onClick={() => setActiveTab('payments')}>
+                <button
+                  type="button"
+                  className="lg-link-btn"
+                  onClick={() => {
+                    setPaymentSeed(null);
+                    setActiveTab('payments');
+                  }}
+                >
                   Lihat Semua ›
                 </button>
               </div>
@@ -192,7 +200,10 @@ export default function App() {
                     key={svc.id}
                     type="button"
                     className="lg-service-item"
-                    onClick={() => setActiveTab('payments')}
+                    onClick={() => {
+                      setPaymentSeed(`ppob:${svc.id}`);
+                      setActiveTab('payments');
+                    }}
                   >
                     <div className="lg-service-icon">{svc.badge}</div>
                     <span>{svc.label}</span>
@@ -233,27 +244,29 @@ export default function App() {
                 ))
               )}
             </section>
-          </>
+          </div>
         )}
 
-        {activeTab === 'history' && <HistoryView transactions={transactions} />}
+        {activeTab === 'history' && (
+          <div key="history" className="lg-view-enter">
+            <HistoryView transactions={transactions} />
+          </div>
+        )}
 
         {activeTab === 'qris' && (
-          <QrisView
-            wallet={wallet}
-            onGenerateQr={handleGenerateQr}
-            onScanPay={handleScanPay}
-          />
+          <div key="qris" className="lg-view-enter">
+            <QrisView wallet={wallet} onGenerateQr={handleGenerateQr} onScanPay={handleScanPay} />
+          </div>
         )}
 
-        {activeTab === 'payments' && <PaymentsView onPayService={handleSendTransfer} />}
+        {activeTab === 'payments' && (
+          <PaymentsView initialService={paymentSeed} onPayService={handleSendTransfer} />
+        )}
 
         {activeTab === 'profile' && (
-          <ProfileView
-            wallet={wallet}
-            onResetDemo={handleResetDemo}
-            onNotice={setNotice}
-          />
+          <div key="profile" className="lg-view-enter">
+            <ProfileView wallet={wallet} onResetDemo={handleResetDemo} onNotice={setNotice} />
+          </div>
         )}
       </div>
 

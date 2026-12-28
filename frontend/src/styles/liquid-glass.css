@@ -1,15 +1,17 @@
 :root {
-  --lg-bg: #f4f7fb;
+  --lg-bg: #f2f5f9;
   --lg-mesh:
-    radial-gradient(circle at 12% 4%, rgba(14, 165, 233, 0.14), transparent 42%),
-    radial-gradient(circle at 88% 10%, rgba(37, 99, 235, 0.12), transparent 44%),
-    linear-gradient(180deg, #f8fafd 0%, #eef3f9 100%);
-  --lg-surface: rgba(255, 255, 255, 0.92);
-  --lg-chrome: rgba(255, 255, 255, 0.84);
+    radial-gradient(circle at 12% 4%, rgba(14, 165, 233, 0.13), transparent 42%),
+    radial-gradient(circle at 88% 10%, rgba(37, 99, 235, 0.11), transparent 44%),
+    linear-gradient(180deg, #f7f9fc 0%, #edf2f8 100%);
+  --lg-surface: rgba(255, 255, 255, 0.94);
+  --lg-chrome: rgba(255, 255, 255, 0.86);
   --lg-border: rgba(15, 23, 42, 0.08);
+  --lg-hairline: rgba(15, 23, 42, 0.07);
   --lg-text: #0f172a;
   --lg-muted: #64748b;
   --lg-blue: #0066d6;
+  --lg-teal: #0d9488;
   --lg-card-grad: linear-gradient(135deg, #003e9b 0%, #0072e3 55%, #00a3e0 100%);
   --lg-safe-top: env(safe-area-inset-top, 0px);
   --lg-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -20,8 +22,9 @@
   background: var(--lg-bg);
   background-image: var(--lg-mesh);
   color: var(--lg-text);
-  padding: calc(16px + var(--lg-safe-top)) 16px calc(104px + var(--lg-safe-bottom));
+  padding: calc(16px + var(--lg-safe-top)) 16px calc(116px + var(--lg-safe-bottom));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+  overflow-x: hidden;
 }
 
 .lg-container {
@@ -30,6 +33,19 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.lg-large-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+
+.lg-subtitle {
+  font-size: 13px;
+  color: var(--lg-muted);
+  margin: 2px 0 0;
 }
 
 .lg-surface {
@@ -45,29 +61,201 @@
 .lg-balance-card {
   background: var(--lg-card-grad);
   color: #ffffff;
-  border-radius: 24px;
+  border-radius: 26px;
   padding: 20px;
   box-shadow: 0 16px 34px rgba(0, 102, 214, 0.22);
 }
 
-/* Tombol aksi di dalam kartu saldo: frosted halus seperti Orb + iOS */
-.lg-balance-card .lg-quick-btn {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+.lg-balance-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.lg-quick-btn {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.26);
   color: #ffffff;
   border-radius: 16px;
-  padding: 10px 6px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 11px 12px;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  transition: background 0.18s ease, transform 0.14s ease;
 }
 
-.lg-balance-card .lg-quick-btn:active {
-  transform: scale(0.96);
-  background: rgba(255, 255, 255, 0.26);
+.lg-service-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.lg-service-item {
+  border: 1px solid var(--lg-hairline);
+  background: #f8fafc;
+  border-radius: 18px;
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lg-text);
+  cursor: pointer;
+}
+
+.lg-service-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 102, 214, 0.1);
+  color: var(--lg-blue);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+/* iOS Grouped Inset Settings */
+.lg-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lg-muted);
+  margin: 4px 4px 6px;
+}
+
+.lg-inset-list {
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-border);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+
+.lg-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  color: var(--lg-text);
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--lg-hairline);
+}
+
+.lg-row:last-child {
+  border-bottom: 0;
+}
+
+.lg-chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.lg-chip {
+  border: 1px solid var(--lg-border);
+  background: #ffffff;
+  color: var(--lg-muted);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lg-chip.is-active {
+  background: var(--lg-blue);
+  color: #ffffff;
+  border-color: var(--lg-blue);
+}
+
+.lg-input,
+.lg-select {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--lg-border);
+  background: #ffffff;
+  color: var(--lg-text);
+  padding: 11px 13px;
+  font-size: 14px;
+  outline: none;
+}
+
+.lg-btn-primary {
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: var(--lg-blue);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lg-btn-secondary {
+  border: 1px solid var(--lg-border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: #ffffff;
+  color: var(--lg-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Floating switcher khusus QRIS (di atas pill nav utama) */
+.lg-qris-switcher-wrap {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(84px + var(--lg-safe-bottom));
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lg-qris-switcher {
+  pointer-events: auto;
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+}
+
+.lg-qris-switch-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.lg-qris-switch-btn.is-active {
+  background: #ffffff;
+  color: var(--lg-text);
 }
 
 /* Floating Pill Bottom Nav */
@@ -128,13 +316,8 @@
   font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.18s ease, transform 0.14s ease;
 }
 
 .lg-pill-btn[aria-current="page"] {
   color: var(--lg-blue);
-}
-
-.lg-pill-btn:active {
-  transform: scale(0.94);
 }

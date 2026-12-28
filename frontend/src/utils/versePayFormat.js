@@ -75,3 +75,36 @@ export function calculateAdminFee(category, baseAmount) {
   if (category === 'game') return 1000;
   return 1500;
 }
+
+export function normalizeTransaction(tx, index = 0) {
+  const rawAmount = Number(tx?.amount ?? 0);
+  const type = tx?.type || (rawAmount >= 0 ? 'TOP_UP' : 'PAYMENT');
+  const labelText = String(tx?.note || tx?.title || '').toLowerCase();
+
+  const category =
+    tx?.category ||
+    (type === 'TOP_UP'
+      ? 'topup'
+      : labelText.includes('transfer')
+        ? 'transfer'
+        : labelText.includes('qris')
+          ? 'qris'
+          : labelText.includes('diamond') || labelText.includes('voucher') || labelText.includes('game')
+            ? 'game'
+            : labelText.includes('e-wallet') || labelText.includes('dana') || labelText.includes('gopay') || labelText.includes('ovo')
+              ? 'ewallet'
+              : 'ppob');
+
+  return {
+    id: tx?.id || `VP-TX-${String(index + 1).padStart(4, '0')}`,
+    title: tx?.title || tx?.note || (rawAmount >= 0 ? 'Top-Up Saldo' : 'Pembayaran VersePay'),
+    note: tx?.note || tx?.title || '',
+    counterparty: tx?.counterparty || tx?.recipient || 'VersePay',
+    amount: rawAmount,
+    adminFee: Number(tx?.adminFee ?? 0),
+    status: tx?.status || 'SUCCESS',
+    category,
+    authMethod: tx?.authMethod || (rawAmount < 0 ? 'pin' : 'system'),
+    createdAt: tx?.createdAt || tx?.timestamp || new Date().toISOString(),
+  };
+}

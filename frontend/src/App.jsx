@@ -10,32 +10,27 @@ import TransferModal from './components/TransferModal';
 import RollingBalanceCounter from './components/RollingBalanceCounter';
 import SecurityPinModal from './components/SecurityPinModal';
 import ReceiptModal from './components/ReceiptModal';
+import LandingAuthView from './components/LandingAuthView';
 import { formatIDR } from './utils/versePayFormat';
+import {
+  applyDemoTransaction,
+  loadDemoState,
+  saveDemoState,
+} from './utils/demoLedger';
 
 const HOME_SHORTCUTS = [
-  { id: 'pulsa', label: 'Pulsa', badge: 'TEL', tab: 'payments' },
-  { id: 'pln', label: 'Token PLN', badge: '⚡', tab: 'payments' },
-  { id: 'dana', label: 'DANA', badge: 'DN', tab: 'payments' },
-  { id: 'gopay', label: 'GoPay', badge: 'GP', tab: 'payments' },
-  { id: 'ff', label: 'Free Fire', badge: 'FF', tab: 'payments' },
-  { id: 'data', label: 'Paket Data', badge: '5G', tab: 'payments' },
-  { id: 'internet', label: 'Internet', badge: 'NET', tab: 'payments' },
-  { id: 'pdam', label: 'Air PDAM', badge: 'H2O', tab: 'payments' },
+  { id: 'pulsa', label: 'Pulsa', badge: 'TEL' },
+  { id: 'pln', label: 'Token PLN', badge: '⚡' },
+  { id: 'dana', label: 'DANA', badge: 'DN' },
+  { id: 'gopay', label: 'GoPay', badge: 'GP' },
+  { id: 'ff', label: 'Free Fire', badge: 'FF' },
+  { id: 'data', label: 'Paket Data', badge: '5G' },
+  { id: 'internet', label: 'Internet', badge: 'NET' },
+  { id: 'pdam', label: 'Air PDAM', badge: 'H2O' },
 ];
 
-function clearDemoStorageFallback() {
-  try {
-    Object.keys(localStorage).forEach((key) => {
-      if (key.toLowerCase().includes('versepay') || key.toLowerCase().includes('demo')) {
-        localStorage.removeItem(key);
-      }
-    });
-  } catch {
-    // Abaikan jika storage dibatasi
-  }
-}
-
 export default function App() {
+  const [demoState, setDemoState] = useState(() => loadDemoState());
   const [activeTab, setActiveTab] = useState('home');
   const [paymentSeed, setPaymentSeed] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
@@ -43,60 +38,84 @@ export default function App() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
   const [receipt, setReceipt] = useState(null);
-  const [wallet, setWallet] = useState({
-    walletId: 'VP-8820-9012',
-    balance: 100000,
-    qrPayload: '',
-    owner: 'Pengguna VersePay',
-    phone: '+6281234567890',
-  });
-  const [transactions, setTransactions] = useState([]);
   const [notice, setNotice] = useState('');
 
-  async function refreshState() {
-    try {
-      const [wRes, tRes] = await Promise.all([
-        api.get('/api/wallet/me'),
-        api.get('/api/transactions'),
-      ]);
-      const wData = wRes?.data ?? {};
-      const tData = tRes?.data ?? {};
-      setWallet((prev) => ({
-        walletId: wData.walletId ?? prev.walletId,
-        balance: typeof wData.balance === 'number' ? wData.balance : prev.balance,
-        qrPayload: wData.qrPayload ?? prev.qrPayload,
-        owner: wData.owner ?? prev.owner,
-        phone: wData.phone ?? prev.phone,
-      }));
-      setTransactions(Array.isArray(tData.items) ? tData.items : []);
-    } catch {
-      setNotice('Gagal memuat data demo');
-    }
-  }
+  const wallet = demoState.wallet;
+  const transactions = demoState.transactions;
 
   useEffect(() => {
-    refreshState();
+    let active = true;
+    (async () => {
+      try {
+        const [wRes, tRes] = await Promise.all([
+          api.get('/api/wallet/me'),
+          api.get('/api/transactions'),
+        ]);
+        if (!active) return;
+        const wData = wRes?.data;
+        const tItems = tRes?.data?.items;
+        if (wData && typeof wData.balance === 'number' && Array.isArray(tItems) && tItems.length > 0) {
+          setDemoState((prev) => {
+            const next = {
+              ...prev,
+              wallet: { ...prev.wallet, ...wData },
+              transactions: tItems,
+            };
+            saveDemoState(next);
+            return next;
+          });
+        }
+      } catch {
+        // Mode demo lokal tetap aktif sebagai fallback utama
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleConfirmTopUp(val) {
-    await api.post('/api/transactions/send', {
-      amount: Number(val),
+    const amount = Number(val || 0);
+    if (amount <= 0) {
+      setNotice('Nominal Top-Up tidak valid.');
+      return;
+    }
+
+    try {
+      await api.post('/api/transactions/send', {
+        amount,
+        type: 'TOP_UP',
+        recipient: 'QRIS Top-Up',
+        note: 'Top-Up Saldo',
+      });
+    } catch {
+      // Fallback ke ledger lokal
+    }
+
+    const res = applyDemoTransaction(demoState, {
+      amount,
       type: 'TOP_UP',
       recipient: 'QRIS Top-Up',
       note: 'Top-Up Saldo',
+      authMethod: 'qris',
     });
-    setNotice(`Top-Up ${formatIDR(val)} berhasil`);
-    await refreshState();
+
+    if (res.ok) {
+      setDemoState(res.state);
+      setNotice(`Top-Up ${formatIDR(amount)} berhasil`);
+    } else {
+      setNotice(res.message);
+    }
   }
 
   function handleRequestSecurity(tx) {
     const numericAmount = Number(tx?.amount || 0);
     if (numericAmount <= 0) {
-      setNotice('Nominal transaksi tidak valid');
+      setNotice('Nominal transaksi tidak valid.');
       return;
     }
-    if (wallet.balance < numericAmount) {
-      setNotice('Saldo tidak mencukupi');
+    if (Number(wallet.balance || 0) < numericAmount) {
+      setNotice('Saldo tidak mencukupi.');
       return;
     }
     setPendingSecurityTx({
@@ -111,35 +130,73 @@ export default function App() {
 
   async function handleSecurityVerified(tx, authMethod) {
     setPendingSecurityTx(null);
-    const res = await api.post('/api/transactions/send', {
-      amount: Number(tx.amount),
+
+    let apiTxId = '';
+    try {
+      const apiRes = await api.post('/api/transactions/send', {
+        amount: -Math.abs(Number(tx.amount)),
+        adminFee: Number(tx.adminFee || 0),
+        recipient: tx.recipient,
+        note: tx.note,
+        authMethod,
+      });
+      apiTxId = apiRes?.data?.transaction?.id || '';
+    } catch {
+      // Fallback ke ledger lokal
+    }
+
+    const res = applyDemoTransaction(demoState, {
+      amount: -Math.abs(Number(tx.amount)),
       adminFee: Number(tx.adminFee || 0),
       recipient: tx.recipient,
       note: tx.note,
+      category: tx.source,
       authMethod,
     });
-    if (res?.data?.message) {
-      setNotice(res.data.message);
+
+    if (!res.ok) {
+      setNotice(res.message);
       return;
     }
 
-    await refreshState();
+    setDemoState(res.state);
     setNotice(`${tx.note} ke ${tx.recipient} berhasil`);
     setReceipt({
-      id: res?.data?.transaction?.id || `VP-${Date.now().toString().slice(-6)}`,
+      id: apiTxId || res.transaction.id,
       recipient: tx.recipient,
       amount: Number(tx.amount),
       adminFee: Number(tx.adminFee || 0),
       note: tx.note,
       authMethod,
-      createdAt: new Date().toISOString(),
+      createdAt: res.transaction.createdAt,
     });
   }
 
   async function handleGenerateQr(amount) {
-    const res = await api.post('/api/wallet/qr', { amount: Number(amount || 0) });
-    setWallet((prev) => ({ ...prev, qrPayload: res?.data?.qrString ?? prev.qrPayload }));
-    setNotice('QRIS diperbarui');
+    const val = Number(amount || 0);
+    const nextPayload = val > 0
+      ? `VERSEPAY|${wallet.walletId}|DYNAMIC|${val}`
+      : `VERSEPAY|${wallet.walletId}|STATIC`;
+
+    try {
+      await api.post('/api/wallet/qr', { amount: val });
+    } catch {
+      // Fallback lokal
+    }
+
+    setDemoState((prev) => {
+      const next = {
+        ...prev,
+        wallet: {
+          ...prev.wallet,
+          qrPayload: nextPayload,
+          qrAmount: val,
+        },
+      };
+      saveDemoState(next);
+      return next;
+    });
+    setNotice(val > 0 ? `QRIS dinamis ${formatIDR(val)} diperbarui` : 'QRIS statis diperbarui');
   }
 
   function handleScanPay(payload) {
@@ -153,10 +210,38 @@ export default function App() {
     });
   }
 
-  async function handleResetDemo() {
-    clearDemoStorageFallback();
-    setNotice('Data demo lokal dibersihkan. Muat ulang halaman untuk nilai awal.');
-    await refreshState();
+  function updateDemoField(updater) {
+    setDemoState((prev) => {
+      const next = updater(prev);
+      saveDemoState(next);
+      return next;
+    });
+  }
+
+  if (!demoState.loggedIn) {
+    return (
+      <div className="lg-app">
+        <div className="lg-container">
+          {notice && (
+            <div className="lg-surface lg-view-enter" style={{ fontSize: 13, padding: '11px 14px' }}>
+              {notice}
+            </div>
+          )}
+          <LandingAuthView
+            wallet={wallet}
+            onLogin={({ owner, phone }) => {
+              updateDemoField((prev) => ({
+                ...prev,
+                loggedIn: true,
+                wallet: { ...prev.wallet, owner, phone },
+              }));
+              setActiveTab('home');
+              setNotice(`Selamat datang kembali, ${owner}`);
+            }}
+          />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -173,7 +258,7 @@ export default function App() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>VersePay</div>
-                <div style={{ fontSize: 20, fontWeight: 800 }}>{wallet.owner || 'Pengguna VersePay'}</div>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>{wallet.owner}</div>
               </div>
               <span className="lg-btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }}>
                 Demo Aktif
@@ -306,7 +391,39 @@ export default function App() {
 
         {activeTab === 'profile' && (
           <div key="profile" className="lg-view-enter">
-            <ProfileView wallet={wallet} onResetDemo={handleResetDemo} onNotice={setNotice} />
+            <ProfileView
+              wallet={wallet}
+              pin={demoState.pin}
+              biometricEnabled={demoState.biometricEnabled}
+              notificationsEnabled={demoState.notificationsEnabled}
+              language={demoState.language}
+              onUpdateProfile={({ owner, phone }) => {
+                updateDemoField((prev) => ({
+                  ...prev,
+                  wallet: { ...prev.wallet, owner, phone },
+                }));
+                setNotice('Profil & KYC diperbarui');
+              }}
+              onChangePin={(nextPin) => {
+                updateDemoField((prev) => ({ ...prev, pin: nextPin }));
+                setNotice('PIN transaksi berhasil diubah');
+              }}
+              onToggleBiometric={(val) => {
+                updateDemoField((prev) => ({ ...prev, biometricEnabled: val }));
+              }}
+              onToggleNotifications={(val) => {
+                updateDemoField((prev) => ({ ...prev, notificationsEnabled: val }));
+              }}
+              onChangeLanguage={(lang) => {
+                updateDemoField((prev) => ({ ...prev, language: lang }));
+                setNotice(lang === 'en' ? 'Language set to English' : 'Bahasa Indonesia aktif');
+              }}
+              onLogout={() => {
+                updateDemoField((prev) => ({ ...prev, loggedIn: false }));
+                setNotice('Anda telah logout dari VersePay');
+              }}
+              onNotice={setNotice}
+            />
           </div>
         )}
       </div>
@@ -327,6 +444,8 @@ export default function App() {
       <SecurityPinModal
         open={Boolean(pendingSecurityTx)}
         pendingTx={pendingSecurityTx}
+        expectedPin={demoState.pin}
+        biometricEnabled={demoState.biometricEnabled}
         onClose={() => setPendingSecurityTx(null)}
         onVerified={handleSecurityVerified}
       />

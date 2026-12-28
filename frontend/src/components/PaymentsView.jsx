@@ -1,34 +1,57 @@
 import React, { useState } from 'react';
 
-const BILLS = [
-  { id: 'pulsa', label: 'Pulsa & Data', code: 'TELCO' },
-  { id: 'pln', label: 'Listrik PLN', code: 'PLN' },
-  { id: 'internet', label: 'Internet', code: 'ISP' },
-  { id: 'emoney', label: 'E-Toll', code: 'CARD' },
-];
+const CATEGORIES = {
+  ppob: {
+    label: 'PPOB',
+    items: [
+      { id: 'pulsa', label: 'Pulsa', tag: 'TEL', price: 20000 },
+      { id: 'data', label: 'Paket Data', tag: '5G', price: 35000 },
+      { id: 'pln', label: 'Token PLN', tag: '⚡', price: 50000 },
+      { id: 'pdam', label: 'Air PDAM', tag: 'H2O', price: 45000 },
+      { id: 'internet', label: 'Internet', tag: 'NET', price: 150000 },
+      { id: 'bpjs', label: 'BPJS', tag: 'MED', price: 35000 },
+      { id: 'tv', label: 'TV Kabel', tag: 'TV', price: 75000 },
+      { id: 'cicilan', label: 'Cicilan', tag: 'FIN', price: 100000 },
+    ],
+  },
+  ewallet: {
+    label: 'E-Wallet',
+    items: [
+      { id: 'dana', label: 'DANA', tag: 'DN', price: 50000 },
+      { id: 'gopay', label: 'GoPay', tag: 'GP', price: 50000 },
+      { id: 'ovo', label: 'OVO', tag: 'OV', price: 50000 },
+      { id: 'shopeepay', label: 'ShopeePay', tag: 'SP', price: 50000 },
+    ],
+  },
+  voucher: {
+    label: 'Game & Voucher',
+    items: [
+      { id: 'ff', label: 'Free Fire', tag: 'FF', price: 20000 },
+      { id: 'ml', label: 'Mobile Legends', tag: 'ML', price: 25000 },
+      { id: 'google', label: 'Google Play', tag: 'GP+', price: 50000 },
+      { id: 'steam', label: 'Steam Wallet', tag: 'STM', price: 60000 },
+    ],
+  },
+};
 
-export default function PaymentsView({ onSendTransfer, onPayBill }) {
-  const [recipient, setRecipient] = useState('Budi Demo');
-  const [amount, setAmount] = useState('25000');
-  const [note, setNote] = useState('Transfer VersePay');
-  const [billTarget, setBillTarget] = useState('081234567890');
-  const [selectedBill, setSelectedBill] = useState(BILLS[0]);
+export default function PaymentsView({ onPayService }) {
+  const [catKey, setCatKey] = useState('ppob');
+  const [customerId, setCustomerId] = useState('081234567890');
+  const [selected, setSelected] = useState(CATEGORIES.ppob.items[0]);
 
-  function submitTransfer(e) {
-    e.preventDefault();
-    onSendTransfer?.({
-      recipient: recipient.trim() || 'Penerima Demo',
-      amount: Number(amount || 0),
-      note: note.trim() || 'Transfer VersePay',
-    });
+  const currentCat = CATEGORIES[catKey] || CATEGORIES.ppob;
+
+  function handleSelectCategory(key) {
+    setCatKey(key);
+    setSelected(CATEGORIES[key].items[0]);
   }
 
-  function submitBill(e) {
+  function handleBuy(e) {
     e.preventDefault();
-    onPayBill?.({
-      recipient: `${selectedBill.label} (${billTarget})`,
-      amount: 20000,
-      note: `Bayar ${selectedBill.label}`,
+    onPayService?.({
+      recipient: `${selected.label} (${customerId || 'DEMO'})`,
+      amount: selected.price,
+      note: `Pembelian ${selected.label}`,
     });
   }
 
@@ -36,66 +59,58 @@ export default function PaymentsView({ onSendTransfer, onPayBill }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
         <h1 className="lg-large-title">Payments</h1>
-        <p className="lg-subtitle">Transfer instan dan pembayaran tagihan harian</p>
+        <p className="lg-subtitle">Pembelian pulsa, tagihan, e-wallet, dan voucher</p>
       </div>
 
-      <form onSubmit={submitTransfer} className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontWeight: 700, fontSize: 15 }}>Transfer Sesama / Rekening</div>
-        <input
-          className="lg-input"
-          value={recipient}
-          onChange={(e) => setRecipient(e.target.value)}
-          placeholder="Nama atau nomor tujuan"
-        />
-        <input
-          className="lg-input"
-          type="number"
-          min="1"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="Nominal (IDR)"
-        />
-        <input
-          className="lg-input"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Catatan (opsional)"
-        />
-        <button type="submit" className="lg-btn-primary">
-          Kirim Pembayaran
-        </button>
-      </form>
+      <div className="lg-chip-row">
+        {Object.entries(CATEGORIES).map(([key, cat]) => (
+          <button
+            key={key}
+            type="button"
+            className={`lg-chip ${catKey === key ? 'is-active' : ''}`}
+            onClick={() => handleSelectCategory(key)}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
 
-      <form onSubmit={submitBill} className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontWeight: 700, fontSize: 15 }}>Tagihan & Isi Ulang</div>
+      <section className="lg-surface">
         <div className="lg-service-grid">
-          {BILLS.map((b) => {
-            const active = selectedBill.id === b.id;
+          {currentCat.items.map((item) => {
+            const active = selected.id === item.id;
             return (
               <button
-                key={b.id}
+                key={item.id}
                 type="button"
                 className="lg-service-item"
                 style={{
                   borderColor: active ? 'var(--lg-blue)' : 'var(--lg-hairline)',
                   background: active ? 'rgba(0, 102, 214, 0.08)' : '#f8fafc',
                 }}
-                onClick={() => setSelectedBill(b)}
+                onClick={() => setSelected(item)}
               >
-                <div className="lg-service-icon">{b.code}</div>
-                <span>{b.label}</span>
+                <div className="lg-service-icon">{item.tag}</div>
+                <span>{item.label}</span>
               </button>
             );
           })}
         </div>
+      </section>
+
+      <form onSubmit={handleBuy} className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>
+          {selected.label} • Rp {selected.price.toLocaleString('id-ID')}
+        </div>
         <input
           className="lg-input"
-          value={billTarget}
-          onChange={(e) => setBillTarget(e.target.value)}
-          placeholder="ID Pelanggan / Nomor HP"
+          value={customerId}
+          onChange={(e) => setCustomerId(e.target.value)}
+          placeholder="Nomor HP / ID Pelanggan / User ID"
+          required
         />
-        <button type="submit" className="lg-btn-secondary">
-          Bayar {selectedBill.label} (Rp 20.000)
+        <button type="submit" className="lg-btn-primary">
+          Bayar {selected.label}
         </button>
       </form>
     </div>

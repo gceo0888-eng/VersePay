@@ -624,7 +624,26 @@
   border-bottom: 0;
 }
 
-/* QRIS inline switcher, SVG frame & camera viewport */
+/* History full-screen detail */
+.lg-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lg-back-pill {
+  border: 1px solid var(--lg-border);
+  background: #ffffff;
+  color: var(--lg-text);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* QRIS inline switcher, SVG frame & live camera viewport */
 .lg-qris-inline-wrap {
   display: flex;
   justify-content: center;
@@ -684,7 +703,7 @@
 
 .lg-scan-viewport {
   position: relative;
-  height: 210px;
+  height: 220px;
   border-radius: 22px;
   background: linear-gradient(155deg, #0f172a 0%, #1e3a8a 100%);
   display: grid;
@@ -693,12 +712,70 @@
   padding: 16px;
 }
 
-.lg-scan-reticle {
+.lg-scan-video {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lg-scan-reticle {
+  position: relative;
+  z-index: 2;
   width: 150px;
   height: 150px;
   border-radius: 24px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.72);
+}
+
+/* Auth Login / Register ala DANA & GoPay */
+.lg-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.lg-auth-tab {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--lg-muted);
+  cursor: pointer;
+}
+
+.lg-auth-tab.is-active {
+  background: #ffffff;
+  color: var(--lg-blue);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.lg-step-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lg-step-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--lg-muted);
+  border: 1px solid var(--lg-border);
+}
+
+.lg-step-pill.is-done {
+  background: rgba(0, 102, 214, 0.12);
+  color: var(--lg-blue);
+  border-color: rgba(0, 102, 214, 0.25);
 }
 
 /* Floating Pill Bottom Nav */

@@ -8,6 +8,8 @@ import HistoryView from './components/HistoryView';
 import TopUpModal from './components/TopUpModal';
 import TransferModal from './components/TransferModal';
 import RollingBalanceCounter from './components/RollingBalanceCounter';
+import SecurityPinModal from './components/SecurityPinModal';
+import ReceiptModal from './components/ReceiptModal';
 
 function formatIDR(amount = 0) {
   return new Intl.NumberFormat('id-ID', {
@@ -46,6 +48,8 @@ export default function App() {
   const [showBalance, setShowBalance] = useState(true);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
+  const [receipt, setReceipt] = useState(null);
   const [wallet, setWallet] = useState({
     walletId: 'VP-8820-9012',
     balance: 100000,
@@ -92,19 +96,47 @@ export default function App() {
     await refreshState();
   }
 
-  async function handleSendTransfer({ recipient, amount, note }) {
+  function handleRequestSecurity(tx) {
+    const numericAmount = Number(tx?.amount || 0);
+    if (numericAmount <= 0) {
+      setNotice('Nominal transaksi tidak valid');
+      return;
+    }
+    if (wallet.balance < numericAmount) {
+      setNotice('Saldo tidak mencukupi');
+      return;
+    }
+    setPendingSecurityTx({
+      recipient: tx.recipient,
+      amount: numericAmount,
+      note: tx.note || 'Transaksi Keluar',
+      source: tx.source || 'payments',
+    });
+  }
+
+  async function handleSecurityVerified(tx, authMethod) {
+    setPendingSecurityTx(null);
     const res = await api.post('/api/transactions/send', {
-      amount: Number(amount),
-      recipient,
-      note,
+      amount: Number(tx.amount),
+      recipient: tx.recipient,
+      note: tx.note,
+      authMethod,
     });
     if (res?.data?.message) {
       setNotice(res.data.message);
       return;
     }
-    setNotice(`${note} ke ${recipient} berhasil`);
+
     await refreshState();
-    setActiveTab('history');
+    setNotice(`${tx.note} ke ${tx.recipient} berhasil`);
+    setReceipt({
+      id: res?.data?.transaction?.id || `VP-${Date.now().toString().slice(-6)}`,
+      recipient: tx.recipient,
+      amount: Number(tx.amount),
+      note: tx.note,
+      authMethod,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   async function handleGenerateQr(amount) {
@@ -113,11 +145,12 @@ export default function App() {
     setNotice('QRIS diperbarui');
   }
 
-  async function handleScanPay(payload) {
-    await handleSendTransfer({
+  function handleScanPay(payload) {
+    handleRequestSecurity({
       recipient: payload,
       amount: 15000,
       note: 'Pembayaran QRIS',
+      source: 'qris',
     });
   }
 
@@ -265,7 +298,7 @@ export default function App() {
         )}
 
         {activeTab === 'payments' && (
-          <PaymentsView initialService={paymentSeed} onPayService={handleSendTransfer} />
+          <PaymentsView initialService={paymentSeed} onPayService={handleRequestSecurity} />
         )}
 
         {activeTab === 'profile' && (
@@ -285,7 +318,20 @@ export default function App() {
       <TransferModal
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
-        onSubmitTransfer={handleSendTransfer}
+        onRequestSecurity={handleRequestSecurity}
+      />
+
+      <SecurityPinModal
+        open={Boolean(pendingSecurityTx)}
+        pendingTx={pendingSecurityTx}
+        onClose={() => setPendingSecurityTx(null)}
+        onVerified={handleSecurityVerified}
+      />
+
+      <ReceiptModal
+        receipt={receipt}
+        onClose={() => setReceipt(null)}
+        onViewHistory={() => setActiveTab('history')}
       />
 
       <LiquidGlassNav activeTab={activeTab} onChange={setActiveTab} />

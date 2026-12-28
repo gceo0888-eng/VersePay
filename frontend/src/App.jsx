@@ -5,6 +5,8 @@ import ProfileView from './components/ProfileView';
 import PaymentsView from './components/PaymentsView';
 import QrisView from './components/QrisView';
 import HistoryView from './components/HistoryView';
+import TopUpModal from './components/TopUpModal';
+import TransferModal from './components/TransferModal';
 
 function formatIDR(amount = 0) {
   return new Intl.NumberFormat('id-ID', {
@@ -14,11 +16,15 @@ function formatIDR(amount = 0) {
   }).format(amount);
 }
 
-const HOME_SERVICES = [
-  { id: 'pulsa', label: 'Pulsa', badge: '5G' },
-  { id: 'pln', label: 'PLN', badge: '⚡' },
-  { id: 'split', label: 'Split Bill', badge: '÷' },
-  { id: 'vault', label: 'Tabungan', badge: '%' },
+const HOME_SHORTCUTS = [
+  { id: 'pulsa', label: 'Pulsa', badge: 'TEL' },
+  { id: 'pln', label: 'Token PLN', badge: '⚡' },
+  { id: 'dana', label: 'DANA', badge: 'DN' },
+  { id: 'gopay', label: 'GoPay', badge: 'GP' },
+  { id: 'ff', label: 'Free Fire', badge: 'FF' },
+  { id: 'data', label: 'Paket Data', badge: '5G' },
+  { id: 'internet', label: 'Internet', badge: 'NET' },
+  { id: 'emoney', label: 'E-Toll', badge: 'CRD' },
 ];
 
 function clearDemoStorageFallback() {
@@ -36,6 +42,8 @@ function clearDemoStorageFallback() {
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [showBalance, setShowBalance] = useState(true);
+  const [topUpOpen, setTopUpOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [wallet, setWallet] = useState({
     walletId: 'VP-8820-9012',
     balance: 100000,
@@ -71,14 +79,14 @@ export default function App() {
     refreshState();
   }, []);
 
-  async function handleTopUp(val = 50000) {
+  async function handleConfirmTopUp(val) {
     await api.post('/api/transactions/send', {
       amount: Number(val),
       type: 'TOP_UP',
-      recipient: 'VersePay Top-Up',
-      note: 'Top-Up Instan Demo',
+      recipient: 'QRIS Top-Up',
+      note: 'Top-Up Saldo',
     });
-    setNotice(`Saldo bertambah ${formatIDR(val)}`);
+    setNotice(`Top-Up ${formatIDR(val)} berhasil`);
     await refreshState();
   }
 
@@ -162,19 +170,24 @@ export default function App() {
               </div>
 
               <div className="lg-balance-actions">
-                <button type="button" className="lg-quick-btn" onClick={() => handleTopUp(50000)}>
-                  + Top-Up Rp 50 rb
+                <button type="button" className="lg-quick-btn" onClick={() => setTopUpOpen(true)}>
+                  Top-Up
                 </button>
-                <button type="button" className="lg-quick-btn" onClick={() => setActiveTab('payments')}>
+                <button type="button" className="lg-quick-btn" onClick={() => setTransferOpen(true)}>
                   Transfer
                 </button>
               </div>
             </section>
 
-            <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Layanan Cepat</div>
+            <section className="lg-surface">
+              <div className="lg-section-head">
+                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Layanan Populer</div>
+                <button type="button" className="lg-link-btn" onClick={() => setActiveTab('payments')}>
+                  Lihat Semua ›
+                </button>
+              </div>
               <div className="lg-service-grid">
-                {HOME_SERVICES.map((svc) => (
+                {HOME_SHORTCUTS.map((svc) => (
                   <button
                     key={svc.id}
                     type="button"
@@ -189,7 +202,12 @@ export default function App() {
             </section>
 
             <section className="lg-surface">
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Transaksi Terakhir</div>
+              <div className="lg-section-head">
+                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Transaksi Terakhir</div>
+                <button type="button" className="lg-link-btn" onClick={() => setActiveTab('history')}>
+                  Riwayat ›
+                </button>
+              </div>
               {transactions.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--lg-muted)' }}>Belum ada transaksi.</div>
               ) : (
@@ -228,12 +246,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'payments' && (
-          <PaymentsView
-            onSendTransfer={handleSendTransfer}
-            onPayBill={handleSendTransfer}
-          />
-        )}
+        {activeTab === 'payments' && <PaymentsView onPayService={handleSendTransfer} />}
 
         {activeTab === 'profile' && (
           <ProfileView
@@ -243,6 +256,19 @@ export default function App() {
           />
         )}
       </div>
+
+      <TopUpModal
+        open={topUpOpen}
+        walletId={wallet.walletId}
+        onClose={() => setTopUpOpen(false)}
+        onConfirmPaid={handleConfirmTopUp}
+      />
+
+      <TransferModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        onSubmitTransfer={handleSendTransfer}
+      />
 
       <LiquidGlassNav activeTab={activeTab} onChange={setActiveTab} />
     </div>

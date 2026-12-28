@@ -7,6 +7,7 @@ import QrisView from './components/QrisView';
 import HistoryView from './components/HistoryView';
 import TopUpModal from './components/TopUpModal';
 import TransferModal from './components/TransferModal';
+import RollingBalanceCounter from './components/RollingBalanceCounter';
 
 function formatIDR(amount = 0) {
   return new Intl.NumberFormat('id-ID', {
@@ -167,7 +168,11 @@ export default function App() {
                 </button>
               </div>
               <div style={{ fontSize: 30, fontWeight: 800, marginTop: 8 }}>
-                {showBalance ? formatIDR(wallet.balance) : 'Rp •••••••'}
+                <RollingBalanceCounter
+                  value={wallet.balance}
+                  visible={showBalance}
+                  hiddenText="Rp •••••••"
+                />
               </div>
 
               <div className="lg-balance-actions">

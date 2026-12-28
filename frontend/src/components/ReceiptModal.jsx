@@ -1,15 +1,17 @@
 import React from 'react';
+import { formatIDR } from '../utils/versePayFormat';
 
-function formatIDR(amount = 0) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-export default function ReceiptModal({ receipt, onClose, onViewHistory }) {
+export default function ReceiptModal({ receipt, onClose, onViewHistory, onRepeat, onNotice }) {
   if (!receipt) return null;
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard?.writeText(receipt.id);
+      onNotice?.(`Referensi ${receipt.id} disalin`);
+    } catch {
+      onNotice?.(`Ref: ${receipt.id}`);
+    }
+  }
 
   return (
     <div className="lg-sheet-backdrop" style={{ zIndex: 95 }} onClick={onClose}>
@@ -26,8 +28,10 @@ export default function ReceiptModal({ receipt, onClose, onViewHistory }) {
 
           <div className="lg-inset-list">
             <div className="lg-row">
-              <span style={{ color: 'var(--lg-muted)' }}>ID Transaksi</span>
-              <strong>{receipt.id}</strong>
+              <span style={{ color: 'var(--lg-muted)' }}>ID Referensi</span>
+              <button type="button" className="lg-link-btn" onClick={handleCopy}>
+                {receipt.id} (Salin)
+              </button>
             </div>
             <div className="lg-row">
               <span style={{ color: 'var(--lg-muted)' }}>Layanan</span>
@@ -47,7 +51,7 @@ export default function ReceiptModal({ receipt, onClose, onViewHistory }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
             <button
               type="button"
               className="lg-btn-secondary"
@@ -56,7 +60,23 @@ export default function ReceiptModal({ receipt, onClose, onViewHistory }) {
                 onViewHistory?.();
               }}
             >
-              Lihat Riwayat
+              Riwayat
+            </button>
+            <button
+              type="button"
+              className="lg-btn-secondary"
+              onClick={() => {
+                const current = receipt;
+                onClose?.();
+                onRepeat?.({
+                  recipient: current.recipient,
+                  amount: current.amount,
+                  note: current.note,
+                  source: 'repeat',
+                });
+              }}
+            >
+              Ulangi
             </button>
             <button type="button" className="lg-btn-primary" onClick={onClose}>
               Selesai

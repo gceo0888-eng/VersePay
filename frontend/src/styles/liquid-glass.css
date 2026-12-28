@@ -1,42 +1,27 @@
 :root {
-  --lg-bg: #f3f6fa;
+  --lg-bg: #f4f7fb;
   --lg-mesh:
-    radial-gradient(circle at 14% 8%, rgba(13, 148, 136, 0.14), transparent 44%),
-    radial-gradient(circle at 86% 12%, rgba(37, 99, 235, 0.13), transparent 46%),
-    linear-gradient(180deg, #f7f9fc 0%, #edf2f8 100%);
-  --lg-content-surface: rgba(255, 255, 255, 0.92);
-  --lg-chrome-surface: rgba(248, 250, 252, 0.86);
-  --lg-rim: rgba(255, 255, 255, 0.88);
-  --lg-border: rgba(15, 23, 42, 0.09);
-  --lg-hairline: rgba(15, 23, 42, 0.07);
+    radial-gradient(circle at 12% 4%, rgba(14, 165, 233, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 10%, rgba(37, 99, 235, 0.12), transparent 44%),
+    linear-gradient(180deg, #f8fafd 0%, #eef3f9 100%);
+  --lg-surface: rgba(255, 255, 255, 0.92);
+  --lg-chrome: rgba(255, 255, 255, 0.84);
+  --lg-border: rgba(15, 23, 42, 0.08);
   --lg-text: #0f172a;
-  --lg-muted: #5b687d;
-  --lg-accent-grad: linear-gradient(135deg, #0f172a 0%, #1d4ed8 58%, #0d9488 100%);
+  --lg-muted: #64748b;
+  --lg-blue: #0066d6;
+  --lg-card-grad: linear-gradient(135deg, #003e9b 0%, #0072e3 55%, #00a3e0 100%);
   --lg-safe-top: env(safe-area-inset-top, 0px);
   --lg-safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
-
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100dvh;
-  background: var(--lg-bg);
-  color: var(--lg-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  overflow-x: hidden;
 }
 
 .lg-app {
   min-height: 100dvh;
   background: var(--lg-bg);
   background-image: var(--lg-mesh);
-  padding: calc(16px + var(--lg-safe-top)) 16px calc(102px + var(--lg-safe-bottom));
+  color: var(--lg-text);
+  padding: calc(16px + var(--lg-safe-top)) 16px calc(104px + var(--lg-safe-bottom));
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
 }
 
 .lg-container {
@@ -48,58 +33,44 @@ body,
 }
 
 .lg-surface {
-  background: var(--lg-content-surface);
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  background: var(--lg-surface);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
   border: 1px solid var(--lg-border);
-  box-shadow:
-    inset 0 1px 0 var(--lg-rim),
-    0 10px 26px rgba(15, 23, 42, 0.06);
-  border-radius: 24px;
+  border-radius: 22px;
   padding: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
 }
 
 .lg-balance-card {
-  background: var(--lg-accent-grad);
+  background: var(--lg-card-grad);
   color: #ffffff;
-  border-radius: 28px;
+  border-radius: 24px;
   padding: 20px;
-  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 16px 34px rgba(0, 102, 214, 0.22);
 }
 
-.lg-btn-primary {
-  border: 0;
-  border-radius: 14px;
-  padding: 12px 16px;
-  background: #0f172a;
+/* Tombol aksi di dalam kartu saldo: frosted halus seperti Orb + iOS */
+.lg-balance-card .lg-quick-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.lg-btn-secondary {
-  border: 1px solid var(--lg-border);
-  border-radius: 14px;
-  padding: 11px 14px;
-  background: #ffffff;
-  color: var(--lg-text);
-  font-size: 13px;
+  border-radius: 16px;
+  padding: 10px 6px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.18s ease, transform 0.14s ease;
 }
 
-.lg-input {
-  width: 100%;
-  border-radius: 14px;
-  border: 1px solid var(--lg-border);
-  background: #ffffff;
-  color: var(--lg-text);
-  padding: 12px 14px;
-  font-size: 14px;
-  outline: none;
+.lg-balance-card .lg-quick-btn:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.26);
 }
 
+/* Floating Pill Bottom Nav */
 .lg-nav-wrap {
   position: fixed;
   left: 16px;
@@ -115,18 +86,16 @@ body,
   pointer-events: auto;
   position: relative;
   width: 100%;
-  max-width: 460px;
+  max-width: 440px;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   padding: 5px;
   border-radius: 999px;
-  background: var(--lg-chrome-surface);
-  backdrop-filter: blur(22px) saturate(1.25);
-  -webkit-backdrop-filter: blur(22px) saturate(1.25);
-  border: 1px solid var(--lg-border);
-  box-shadow:
-    inset 0 1px 0 var(--lg-rim),
-    0 14px 34px rgba(15, 23, 42, 0.12);
+  background: var(--lg-chrome);
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
   --lg-idx: 0;
 }
 
@@ -137,11 +106,10 @@ body,
   left: 5px;
   width: calc((100% - 10px) / 5);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(29, 78, 216, 0.14);
+  background: #ffffff;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
   transform: translateX(calc(var(--lg-idx) * 100%));
-  transition: transform 0.36s cubic-bezier(0.22, 1.16, 0.36, 1);
+  transition: transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1);
   pointer-events: none;
 }
 
@@ -152,36 +120,21 @@ body,
   background: transparent;
   color: var(--lg-muted);
   border-radius: 999px;
-  padding: 8px 4px;
+  padding: 7px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  font-size: 11px;
+  gap: 3px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: color 0.18s ease, transform 0.14s ease;
 }
 
 .lg-pill-btn[aria-current="page"] {
-  color: var(--lg-text);
+  color: var(--lg-blue);
 }
 
 .lg-pill-btn:active {
   transform: scale(0.94);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .lg-surface,
-  .lg-pill-bar {
-    background: #ffffff;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lg-pill-thumb,
-  .lg-pill-btn {
-    transition: none;
-  }
 }

@@ -1,30 +1,48 @@
 export const IS_DEMO_MODE = true;
 
-const STORAGE_KEY = 'versepay_demo_state_v1';
+const STORAGE_KEY = 'versepay_orb_demo_v1';
 
 const DEFAULT_STATE = {
   user: {
-    id: 'usr_demo_01',
-    name: 'Pengguna VersePay',
-    phone: '+6281234567890',
+    id: '550e8400-e29b-41d4-a716-446655440000',
     email: 'demo@versepay.id',
-    pinSet: true,
+    username: 'versepay_user',
+    fullName: 'Pengguna VersePay',
+    isActive: true,
+    isLocked: false,
+    createdAt: new Date().toISOString(),
   },
-  token: 'demo-jwt-token-versepay',
+  accessToken: 'demo-access-token-versepay',
+  refreshToken: 'demo-refresh-token-versepay',
   wallet: {
-    walletId: 'VP-8820-9012',
-    balance: 100000,
+    id: '660e8400-e29b-41d4-a716-446655440001',
+    balance: 100000.0,
     currency: 'IDR',
-    qrPayload: 'VERSEPAY|VP-8820-9012|DEMO',
+    walletTag: '@versepay88',
+    createdAt: new Date().toISOString(),
   },
   transactions: [
     {
-      id: 'trx_init_01',
-      type: 'TOP_UP',
-      title: 'Saldo Awal Demo',
-      counterparty: 'VersePay Sandbox',
-      amount: 100000,
+      id: '770e8400-e29b-41d4-a716-446655440002',
+      senderWalletId: 'SYSTEM',
+      receiverWalletId: '660e8400-e29b-41d4-a716-446655440001',
+      senderWalletTag: '@versepay_system',
+      receiverWalletTag: '@versepay88',
+      amount: 100000.0,
+      type: 'RECEIVED',
       status: 'SUCCESS',
+      note: 'Saldo Awal Demo VersePay',
+      referenceId: 'VP-REF-INIT001',
+      createdAt: new Date().toISOString(),
+    },
+  ],
+  notifications: [
+    {
+      id: '880e8400-e29b-41d4-a716-446655440003',
+      type: 'TRANSFER_RECEIVED',
+      title: 'Saldo Masuk',
+      message: 'Kamu menerima Rp100.000 saldo awal demo VersePay.',
+      isRead: false,
       createdAt: new Date().toISOString(),
     },
   ],
@@ -35,7 +53,7 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
-      return structuredClone ? structuredClone(DEFAULT_STATE) : JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
     return JSON.parse(raw);
   } catch {
@@ -47,13 +65,8 @@ function saveState(state) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Abaikan jika storage penuh di WebView
+    // Abaikan jika storage penuh
   }
-}
-
-export function resetDemoState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
-  return JSON.parse(JSON.stringify(DEFAULT_STATE));
 }
 
 function parseBody(data) {
@@ -68,11 +81,15 @@ function parseBody(data) {
   return data;
 }
 
-function buildResponse(config, status, data) {
+function orbResponse(config, status, success, message, data = null) {
   return Promise.resolve({
-    data,
+    data: {
+      success,
+      message,
+      data,
+    },
     status,
-    statusText: status === 200 ? 'OK' : 'Bad Request',
+    statusText: status === 200 || status === 201 ? 'OK' : 'Bad Request',
     headers: { 'x-versepay-demo': 'true' },
     config,
     request: {},
@@ -86,104 +103,144 @@ export function demoAdapter(config) {
   const body = parseBody(config.data);
   const state = loadState();
 
-  // 1. Register
-  if (method === 'post' && path.endsWith('/api/auth/register')) {
+  // 1. Register (POST /api/auth/register)
+  if (method === 'post' && path.includes('/auth/register')) {
+    const cleanUsername = (body.username || body.email?.split('@')[0] || 'user_demo').replace(/[^a-zA-Z0-9_]/g, '');
     state.user = {
       ...state.user,
-      name: body.name || state.user.name,
-      phone: body.phone || state.user.phone,
       email: body.email || state.user.email,
-      pinSet: true,
+      username: cleanUsername,
+      fullName: body.fullName || body.name || cleanUsername,
     };
+    state.wallet.walletTag = `@${cleanUsername}`;
     saveState(state);
-    return buildResponse(config, 200, {
-      token: state.token,
+
+    return orbResponse(config, 201, true, 'Registration successful', {
+      accessToken: state.accessToken,
+      refreshToken: state.refreshToken,
       user: state.user,
-      message: 'Registrasi demo berhasil',
     });
   }
 
-  // 2. Login
-  if (method === 'post' && path.endsWith('/api/auth/login')) {
-    if (body.phone) state.user.phone = body.phone;
+  // 2. Login (POST /api/auth/login)
+  if (method === 'post' && path.includes('/auth/login')) {
     if (body.email) state.user.email = body.email;
+    if (body.username) state.user.username = body.username;
     saveState(state);
-    return buildResponse(config, 200, {
-      token: state.token,
+
+    return orbResponse(config, 200, true, 'Login successful', {
+      accessToken: state.accessToken,
+      refreshToken: state.refreshToken,
       user: state.user,
-      message: 'Login demo berhasil',
     });
   }
 
-  // 3. Wallet Profile / Balance
-  if (method === 'get' && path.endsWith('/api/wallet/me')) {
-    return buildResponse(config, 200, {
-      ...state.wallet,
-      owner: state.user.name,
-      phone: state.user.phone,
+  // 3. Refresh Token (POST /api/auth/refresh)
+  if (method === 'post' && path.includes('/auth/refresh')) {
+    return orbResponse(config, 200, true, 'Token refreshed', {
+      accessToken: state.accessToken,
+      refreshToken: state.refreshToken,
     });
   }
 
-  // 4. QRIS Payload / Generate
-  if ((method === 'get' || method === 'post') && path.endsWith('/api/wallet/qr')) {
+  // 4. User Profile (GET / PUT /api/users/me)
+  if (path.includes('/users/me')) {
+    if (method === 'put' && body.fullName) {
+      state.user.fullName = body.fullName;
+      saveState(state);
+    }
+    return orbResponse(config, 200, true, 'User profile fetched', state.user);
+  }
+
+  // 5. Search Users (GET /api/users/search)
+  if (method === 'get' && path.includes('/users/search')) {
+    return orbResponse(config, 200, true, 'Users found', [
+      {
+        id: 'usr-02',
+        username: 'budi_santoso',
+        fullName: 'Budi Santoso',
+        walletTag: '@budi_santoso',
+      },
+      {
+        id: 'usr-03',
+        username: 'warung_kopi',
+        fullName: 'Warung Kopi Nusantara',
+        walletTag: '@warung_kopi',
+      },
+    ]);
+  }
+
+  // 6. Wallet Info (GET /api/wallet/me)
+  if (method === 'get' && path.includes('/wallet/me')) {
+    return orbResponse(config, 200, true, 'Wallet fetched', state.wallet);
+  }
+
+  // 7. Wallet QR Base64 PNG (GET /api/wallet/qr)
+  if (method === 'get' && path.includes('/wallet/qr')) {
+    // 1x1 pixel transparent PNG base64 placeholder agar tag <img src="data:image/png;base64,..."> tidak broken
+    const dummyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    return orbResponse(config, 200, true, 'QR generated', {
+      qrCode: dummyPngBase64,
+      qrImage: `data:image/png;base64,${dummyPngBase64}`,
+      walletTag: state.wallet.walletTag,
+    });
+  }
+
+  // 8. Send Money / P2P Transfer (POST /api/transactions/send)
+  if (method === 'post' && path.includes('/transactions/send')) {
     const amount = Number(body.amount || 0);
-    const payload = amount > 0
-      ? `VERSEPAY|${state.wallet.walletId}|${amount}|${Date.now()}`
-      : `VERSEPAY|${state.wallet.walletId}|STATIC`;
-    state.wallet.qrPayload = payload;
-    saveState(state);
-    return buildResponse(config, 200, {
-      walletId: state.wallet.walletId,
-      qrString: payload,
-      amount,
-    });
-  }
-
-  // 5. Send / Transfer / QRIS Pay
-  if (method === 'post' && path.endsWith('/api/transactions/send')) {
-    const amount = Number(body.amount || 0);
-    const isTopUp = body.type === 'TOP_UP' || body.mode === 'TOP_UP';
+    const receiverTag = body.receiverWalletTag || '@teman_versepay';
 
     if (!amount || amount <= 0) {
-      return buildResponse(config, 400, { message: 'Nominal tidak valid' });
+      return orbResponse(config, 400, false, 'Nominal harus lebih dari 0', null);
+    }
+    if (state.wallet.balance < amount) {
+      return orbResponse(config, 400, false, 'Saldo tidak mencukupi', null);
     }
 
-    if (!isTopUp && state.wallet.balance < amount) {
-      return buildResponse(config, 400, { message: 'Saldo demo tidak mencukupi' });
-    }
-
-    state.wallet.balance = isTopUp
-      ? state.wallet.balance + amount
-      : state.wallet.balance - amount;
-
-    const tx = {
-      id: `trx_${Date.now()}`,
-      type: isTopUp ? 'TOP_UP' : (body.qrPayload ? 'QRIS_PAY' : 'TRANSFER'),
-      title: isTopUp ? 'Top-Up Saldo (Demo)' : (body.note || 'Transfer VersePay'),
-      counterparty: body.recipient || body.toWalletId || 'Merchant QRIS',
-      amount: isTopUp ? amount : -amount,
+    state.wallet.balance -= amount;
+    const referenceId = `VP-REF-${Date.now().toString().slice(-6)}`;
+    const newTx = {
+      id: `tx-${Date.now()}`,
+      senderWalletId: state.wallet.id,
+      receiverWalletId: 'RECEIVER-DEMO',
+      senderWalletTag: state.wallet.walletTag,
+      receiverWalletTag: receiverTag,
+      amount,
+      type: 'SENT',
       status: 'SUCCESS',
+      note: body.note || 'Transfer Demo VersePay',
+      referenceId,
       createdAt: new Date().toISOString(),
     };
 
-    state.transactions = [tx, ...state.transactions];
+    state.transactions = [newTx, ...state.transactions];
     saveState(state);
 
-    return buildResponse(config, 200, {
-      transaction: tx,
-      balance: state.wallet.balance,
+    return orbResponse(config, 200, true, 'Transfer successful', {
+      referenceId,
+      newBalance: state.wallet.balance,
+      transaction: newTx,
     });
   }
 
-  // 6. Transaction History
-  if (method === 'get' && path.endsWith('/api/transactions')) {
-    return buildResponse(config, 200, {
-      items: state.transactions,
-      total: state.transactions.length,
+  // 9. Transaction History (GET /api/transactions)
+  if (method === 'get' && path.includes('/transactions')) {
+    return orbResponse(config, 200, true, 'Transactions fetched', {
+      content: state.transactions,
+      transactions: state.transactions,
+      totalElements: state.transactions.length,
+      totalPages: 1,
+      number: 0,
     });
   }
 
-  // Fallback aman untuk endpoint lain di mode demo
-  return buildResponse(config, 200, { demo: true, path, transactions: state.transactions });
+  // 10. Notifications (GET /api/notifications)
+  if (path.includes('/notifications')) {
+    return orbResponse(config, 200, true, 'Notifications fetched', state.notifications);
+  }
+
+  // Fallback untuk endpoint lainnya
+  return orbResponse(config, 200, true, 'Demo OK', {});
 }
-

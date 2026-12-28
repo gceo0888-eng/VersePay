@@ -13,6 +13,7 @@
   --lg-blue: #0066d6;
   --lg-teal: #0d9488;
   --lg-card-grad: linear-gradient(135deg, #003e9b 0%, #0072e3 55%, #00a3e0 100%);
+  --lg-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-safe-top: env(safe-area-inset-top, 0px);
   --lg-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -33,6 +34,25 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Animasi setiap pindah menu / sub-view */
+.lg-view-enter {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: lgViewIn 0.32s var(--lg-ease-spring) both;
+}
+
+@keyframes lgViewIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .lg-large-title {
@@ -82,8 +102,11 @@
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.16s var(--lg-ease-spring), background 0.18s ease;
+}
+
+.lg-quick-btn:active {
+  transform: scale(0.96);
 }
 
 .lg-section-head {
@@ -122,6 +145,11 @@
   font-weight: 600;
   color: var(--lg-text);
   cursor: pointer;
+  transition: transform 0.18s var(--lg-ease-spring), border-color 0.2s ease, background 0.2s ease;
+}
+
+.lg-service-item:active {
+  transform: scale(0.95);
 }
 
 .lg-service-icon {
@@ -148,17 +176,63 @@
   background: #ffffff;
   color: var(--lg-muted);
   border-radius: 999px;
-  padding: 7px 12px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring), background 0.2s ease, color 0.2s ease;
+}
+
+.lg-chip:active {
+  transform: scale(0.95);
 }
 
 .lg-chip.is-active {
   background: var(--lg-blue);
   color: #ffffff;
   border-color: var(--lg-blue);
+}
+
+/* Grid paket pulsa / nominal e-wallet / game & voucher */
+.lg-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.lg-pack-card {
+  position: relative;
+  text-align: left;
+  border: 1px solid var(--lg-border);
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.18s var(--lg-ease-spring), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lg-pack-card:active {
+  transform: scale(0.96);
+}
+
+.lg-pack-card.is-selected {
+  border-color: var(--lg-blue);
+  background: rgba(0, 102, 214, 0.05);
+  box-shadow: 0 8px 20px rgba(0, 102, 214, 0.12);
+}
+
+.lg-promo-tag {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.14);
+  color: var(--lg-teal);
 }
 
 .lg-preset-grid {
@@ -176,6 +250,11 @@
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.15s var(--lg-ease-spring), background 0.18s ease;
+}
+
+.lg-preset-btn:active {
+  transform: scale(0.95);
 }
 
 .lg-preset-btn.is-active {
@@ -204,6 +283,11 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring);
+}
+
+.lg-btn-primary:active {
+  transform: scale(0.97);
 }
 
 .lg-btn-secondary {
@@ -215,9 +299,14 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring);
 }
 
-/* Popup / Bottom Sheet ala DANA & GoPay */
+.lg-btn-secondary:active {
+  transform: scale(0.97);
+}
+
+/* Popup / Bottom Sheet */
 .lg-sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -229,6 +318,7 @@
   align-items: flex-end;
   justify-content: center;
   padding: 12px 12px calc(12px + var(--lg-safe-bottom));
+  animation: lgFadeIn 0.2s ease both;
 }
 
 .lg-sheet {
@@ -240,7 +330,7 @@
   border-radius: 28px;
   padding: 14px 18px 20px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
-  animation: lgSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: lgSheetUp 0.3s var(--lg-ease-spring) both;
 }
 
 .lg-sheet-handle {
@@ -251,13 +341,18 @@
   margin: 0 auto 12px;
 }
 
+@keyframes lgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes lgSheetUp {
   from {
-    transform: translateY(24px);
-    opacity: 0.7;
+    transform: translateY(28px) scale(0.98);
+    opacity: 0.6;
   }
   to {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     opacity: 1;
   }
 }
@@ -331,6 +426,7 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring), background 0.2s ease, color 0.2s ease;
 }
 
 .lg-qris-switch-btn.is-active {
@@ -377,7 +473,7 @@
   background: #ffffff;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
   transform: translateX(calc(var(--lg-idx) * 100%));
-  transition: transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1);
+  transition: transform 0.36s cubic-bezier(0.22, 1.18, 0.36, 1);
   pointer-events: none;
 }
 
@@ -396,8 +492,26 @@
   font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring), color 0.2s ease;
+}
+
+.lg-pill-btn:active {
+  transform: scale(0.94);
 }
 
 .lg-pill-btn[aria-current="page"] {
   color: var(--lg-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-view-enter,
+  .lg-sheet-backdrop,
+  .lg-sheet,
+  .lg-pill-thumb,
+  .lg-pill-btn,
+  .lg-pack-card,
+  .lg-service-item {
+    animation: none;
+    transition: none;
+  }
 }

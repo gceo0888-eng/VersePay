@@ -16,6 +16,7 @@ function formatDateID(iso) {
   return d.toLocaleString('id-ID', {
     day: '2-digit',
     month: 'short',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -24,7 +25,7 @@ function formatDateID(iso) {
 function statusLabel(status) {
   if (status === 'FAILED') return { text: 'Gagal', color: '#dc2626', bg: 'rgba(220,38,38,0.12)' };
   if (status === 'PENDING') return { text: 'Proses', color: '#d97706', bg: 'rgba(217,119,6,0.14)' };
-  return { text: 'Berhasil', color: '#059669', bg: 'rgba(5,150,105,0.12)' };
+  return { text: 'Selesai', color: '#059669', bg: 'rgba(5,150,105,0.12)' };
 }
 
 export default function HistoryView({ transactions = [], onRepeatTransaction, onNotice }) {
@@ -68,17 +69,114 @@ export default function HistoryView({ transactions = [], onRepeatTransaction, on
   async function handleCopyId(id) {
     try {
       await navigator.clipboard?.writeText(id);
-      onNotice?.(`Referensi ${id} disalin`);
+      onNotice?.(`ID transaksi ${id} disalin`);
     } catch {
-      onNotice?.(`Ref: ${id}`);
+      onNotice?.(`ID: ${id}`);
     }
+  }
+
+  // Halaman detail penuh (bukan pop-up modal)
+  if (selectedTx) {
+    const st = statusLabel(selectedTx.status);
+    const isCredit = selectedTx.amount >= 0;
+
+    return (
+      <div className="lg-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="lg-detail-topbar">
+          <button
+            type="button"
+            className="lg-back-pill"
+            onClick={() => setSelectedTx(null)}
+          >
+            ← Kembali
+          </button>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>Rincian Transaksi</div>
+          <button
+            type="button"
+            className="lg-link-btn"
+            onClick={() => handleCopyId(selectedTx.id)}
+          >
+            Salin ID
+          </button>
+        </div>
+
+        <section className="lg-surface" style={{ textAlign: 'center', padding: 20 }}>
+          <div
+            style={{
+              display: 'inline-block',
+              fontSize: 11,
+              fontWeight: 800,
+              padding: '4px 10px',
+              borderRadius: 999,
+              color: st.color,
+              background: st.bg,
+            }}
+          >
+            {st.text}
+          </div>
+          <div style={{ fontSize: 28, fontWeight: 800, marginTop: 10, color: isCredit ? 'var(--lg-teal)' : 'var(--lg-text)' }}>
+            {isCredit ? `+${formatIDR(selectedTx.amount)}` : `-${formatIDR(Math.abs(selectedTx.amount))}`}
+          </div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4 }}>{selectedTx.title}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--lg-muted)', marginTop: 2 }}>{selectedTx.counterparty}</div>
+        </section>
+
+        <div className="lg-group-label">Rincian Transaksi</div>
+        <section className="lg-inset-list">
+          <div className="lg-row">
+            <span style={{ color: 'var(--lg-muted)' }}>Status</span>
+            <strong style={{ color: st.color }}>{st.text}</strong>
+          </div>
+          <div className="lg-row">
+            <span style={{ color: 'var(--lg-muted)' }}>Metode</span>
+            <strong>{selectedTx.authMethod === 'biometric' ? 'Biometrik' : selectedTx.authMethod === 'pin' ? 'PIN 6-Digit' : 'Saldo VersePay'}</strong>
+          </div>
+          <div className="lg-row">
+            <span style={{ color: 'var(--lg-muted)' }}>ID Transaksi</span>
+            <strong>{selectedTx.id}</strong>
+          </div>
+          <div className="lg-row">
+            <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
+            <strong>{formatIDR(selectedTx.adminFee)}</strong>
+          </div>
+          <div className="lg-row">
+            <span style={{ color: 'var(--lg-muted)' }}>Waktu</span>
+            <strong>{formatDateID(selectedTx.createdAt)}</strong>
+          </div>
+        </section>
+
+        <div style={{ display: 'grid', gridTemplateColumns: selectedTx.amount < 0 ? '1fr 1fr' : '1fr', gap: 10 }}>
+          {selectedTx.amount < 0 && (
+            <button
+              type="button"
+              className="lg-btn-primary"
+              onClick={() => {
+                const targetTx = selectedTx;
+                setSelectedTx(null);
+                onRepeatTransaction?.({
+                  recipient: targetTx.counterparty,
+                  amount: Math.abs(targetTx.amount),
+                  note: targetTx.title,
+                  source: targetTx.category,
+                });
+              }}
+            >
+              Beli / Kirim Lagi
+            </button>
+          )}
+          <button type="button" className="lg-btn-secondary" onClick={() => setSelectedTx(null)}>
+            Kembali ke Riwayat
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
         <h1 className="lg-large-title">Riwayat</h1>
-        <p className="lg-subtitle">Catatan mutasi, struk digital, dan pembelian ulang</p>
+        <p className="lg-subtitle">Catatan mutasi, rincian transaksi, dan pembelian ulang</p>
       </div>
 
       <section className="lg-surface" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -160,83 +258,13 @@ export default function HistoryView({ transactions = [], onRepeatTransaction, on
                   <div style={{ fontWeight: 800, fontSize: 14, color: isCredit ? 'var(--lg-teal)' : 'var(--lg-text)' }}>
                     {isCredit ? `+${formatIDR(tx.amount)}` : `-${formatIDR(Math.abs(tx.amount))}`}
                   </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--lg-muted)' }}>{tx.id}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--lg-muted)' }}>{tx.id} ›</div>
                 </div>
               </button>
             );
           })
         )}
       </section>
-
-      {selectedTx && (
-        <div className="lg-sheet-backdrop" onClick={() => setSelectedTx(null)}>
-          <div className="lg-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="lg-sheet-handle" />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 18 }}>Detail Transaksi</div>
-                  <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{selectedTx.id}</div>
-                </div>
-                <button type="button" className="lg-link-btn" onClick={() => handleCopyId(selectedTx.id)}>
-                  Salin Ref
-                </button>
-              </div>
-
-              <div className="lg-inset-list">
-                <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Layanan</span>
-                  <strong>{selectedTx.title}</strong>
-                </div>
-                <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Tujuan</span>
-                  <strong>{selectedTx.counterparty}</strong>
-                </div>
-                <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
-                  <strong>{formatIDR(selectedTx.adminFee)}</strong>
-                </div>
-                <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Nominal</span>
-                  <strong style={{ color: selectedTx.amount >= 0 ? 'var(--lg-teal)' : 'var(--lg-blue)' }}>
-                    {selectedTx.amount >= 0
-                      ? `+${formatIDR(selectedTx.amount)}`
-                      : `-${formatIDR(Math.abs(selectedTx.amount))}`}
-                  </strong>
-                </div>
-                <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Waktu</span>
-                  <strong>{formatDateID(selectedTx.createdAt)}</strong>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: selectedTx.amount < 0 ? '1fr 1fr' : '1fr', gap: 8 }}>
-                {selectedTx.amount < 0 && (
-                  <button
-                    type="button"
-                    className="lg-btn-primary"
-                    onClick={() => {
-                      const targetTx = selectedTx;
-                      setSelectedTx(null);
-                      onRepeatTransaction?.({
-                        recipient: targetTx.counterparty,
-                        amount: Math.abs(targetTx.amount),
-                        note: targetTx.title,
-                        source: targetTx.category,
-                      });
-                    }}
-                  >
-                    Beli / Kirim Lagi
-                  </button>
-                )}
-                <button type="button" className="lg-btn-secondary" onClick={() => setSelectedTx(null)}>
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@
     radial-gradient(circle at 88% 10%, rgba(37, 99, 235, 0.11), transparent 44%),
     linear-gradient(180deg, #f7f9fc 0%, #edf2f8 100%);
   --lg-surface: rgba(255, 255, 255, 0.94);
-  --lg-chrome: rgba(255, 255, 255, 0.86);
+  --lg-chrome: rgba(255, 255, 255, 0.88);
   --lg-border: rgba(15, 23, 42, 0.08);
   --lg-hairline: rgba(15, 23, 42, 0.07);
   --lg-text: #0f172a;
@@ -79,11 +79,28 @@
   color: #ffffff;
   border-radius: 16px;
   padding: 11px 12px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+.lg-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.lg-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--lg-blue);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
 }
 
 .lg-service-grid {
@@ -96,7 +113,7 @@
   border: 1px solid var(--lg-hairline);
   background: #f8fafc;
   border-radius: 18px;
-  padding: 12px 6px;
+  padding: 11px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -108,53 +125,15 @@
 }
 
 .lg-service-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
   background: rgba(0, 102, 214, 0.1);
   color: var(--lg-blue);
   font-weight: 800;
-  font-size: 13px;
-}
-
-/* iOS Grouped Inset Settings */
-.lg-group-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--lg-muted);
-  margin: 4px 4px 6px;
-}
-
-.lg-inset-list {
-  background: var(--lg-surface);
-  border: 1px solid var(--lg-border);
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
-}
-
-.lg-row {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  color: var(--lg-text);
-  font-size: 14px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--lg-hairline);
-}
-
-.lg-row:last-child {
-  border-bottom: 0;
+  font-size: 12px;
 }
 
 .lg-chip-row {
@@ -182,14 +161,36 @@
   border-color: var(--lg-blue);
 }
 
-.lg-input,
-.lg-select {
+.lg-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.lg-preset-btn {
+  border: 1px solid var(--lg-border);
+  background: #f8fafc;
+  color: var(--lg-text);
+  border-radius: 14px;
+  padding: 10px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lg-preset-btn.is-active {
+  background: rgba(0, 102, 214, 0.12);
+  border-color: var(--lg-blue);
+  color: var(--lg-blue);
+}
+
+.lg-input {
   width: 100%;
   border-radius: 14px;
   border: 1px solid var(--lg-border);
   background: #ffffff;
   color: var(--lg-text);
-  padding: 11px 13px;
+  padding: 12px 14px;
   font-size: 14px;
   outline: none;
 }
@@ -216,7 +217,89 @@
   cursor: pointer;
 }
 
-/* Floating switcher khusus QRIS (di atas pill nav utama) */
+/* Popup / Bottom Sheet ala DANA & GoPay */
+.lg-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(12px + var(--lg-safe-bottom));
+}
+
+.lg-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 28px;
+  padding: 14px 18px 20px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  animation: lgSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lg-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.16);
+  margin: 0 auto 12px;
+}
+
+@keyframes lgSheetUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* iOS Grouped Inset */
+.lg-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lg-muted);
+  margin: 4px 4px 6px;
+}
+
+.lg-inset-list {
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.lg-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  color: var(--lg-text);
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--lg-hairline);
+}
+
+.lg-row:last-child {
+  border-bottom: 0;
+}
+
+/* QRIS switcher */
 .lg-qris-switcher-wrap {
   position: fixed;
   left: 16px;
@@ -237,8 +320,6 @@
   background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
 }
 
 .lg-qris-switch-btn {
@@ -250,7 +331,6 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .lg-qris-switch-btn.is-active {

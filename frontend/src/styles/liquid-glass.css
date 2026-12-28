@@ -36,7 +36,6 @@
   gap: 14px;
 }
 
-/* Animasi setiap pindah menu / sub-view */
 .lg-view-enter {
   display: flex;
   flex-direction: column;
@@ -45,14 +44,8 @@
 }
 
 @keyframes lgViewIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.988);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(12px) scale(0.988); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .lg-large-title {
@@ -86,7 +79,6 @@
   box-shadow: 0 16px 34px rgba(0, 102, 214, 0.22);
 }
 
-/* Rolling Balance Counter */
 .lg-rolling-balance {
   display: inline-block;
   font-variant-numeric: tabular-nums;
@@ -130,9 +122,7 @@
   transition: transform 0.16s var(--lg-ease-spring), background 0.18s ease;
 }
 
-.lg-quick-btn:active {
-  transform: scale(0.96);
-}
+.lg-quick-btn:active { transform: scale(0.96); }
 
 .lg-section-head {
   display: flex;
@@ -173,9 +163,7 @@
   transition: transform 0.18s var(--lg-ease-spring), border-color 0.2s ease, background 0.2s ease;
 }
 
-.lg-service-item:active {
-  transform: scale(0.95);
-}
+.lg-service-item:active { transform: scale(0.95); }
 
 .lg-service-icon {
   width: 38px;
@@ -209,22 +197,10 @@
   transition: transform 0.16s var(--lg-ease-spring), background 0.2s ease, color 0.2s ease;
 }
 
-.lg-chip:active {
-  transform: scale(0.95);
-}
+.lg-chip:active { transform: scale(0.95); }
+.lg-chip.is-active { background: var(--lg-blue); color: #ffffff; border-color: var(--lg-blue); }
 
-.lg-chip.is-active {
-  background: var(--lg-blue);
-  color: #ffffff;
-  border-color: var(--lg-blue);
-}
-
-/* Grid paket pulsa / nominal e-wallet / game & voucher */
-.lg-pack-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
+.lg-pack-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 
 .lg-pack-card {
   position: relative;
@@ -240,10 +216,7 @@
   transition: transform 0.18s var(--lg-ease-spring), border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.lg-pack-card:active {
-  transform: scale(0.96);
-}
-
+.lg-pack-card:active { transform: scale(0.96); }
 .lg-pack-card.is-selected {
   border-color: var(--lg-blue);
   background: rgba(0, 102, 214, 0.05);
@@ -260,11 +233,7 @@
   color: var(--lg-teal);
 }
 
-.lg-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
+.lg-preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
 .lg-preset-btn {
   border: 1px solid var(--lg-border);
@@ -278,10 +247,7 @@
   transition: transform 0.15s var(--lg-ease-spring), background 0.18s ease;
 }
 
-.lg-preset-btn:active {
-  transform: scale(0.95);
-}
-
+.lg-preset-btn:active { transform: scale(0.95); }
 .lg-preset-btn.is-active {
   background: rgba(0, 102, 214, 0.12);
   border-color: var(--lg-blue);
@@ -311,9 +277,7 @@
   transition: transform 0.16s var(--lg-ease-spring);
 }
 
-.lg-btn-primary:active {
-  transform: scale(0.97);
-}
+.lg-btn-primary:active { transform: scale(0.97); }
 
 .lg-btn-secondary {
   border: 1px solid var(--lg-border);
@@ -327,11 +291,8 @@
   transition: transform 0.16s var(--lg-ease-spring);
 }
 
-.lg-btn-secondary:active {
-  transform: scale(0.97);
-}
+.lg-btn-secondary:active { transform: scale(0.97); }
 
-/* Popup / Bottom Sheet */
 .lg-sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -349,11 +310,11 @@
 .lg-sheet {
   width: 100%;
   max-width: 460px;
-  max-height: 88dvh;
+  max-height: 90dvh;
   overflow-y: auto;
   background: #ffffff;
   border-radius: 28px;
-  padding: 14px 18px 20px;
+  padding: 14px 18px 22px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
   animation: lgSheetUp 0.3s var(--lg-ease-spring) both;
 }
@@ -366,23 +327,173 @@
   margin: 0 auto 12px;
 }
 
-@keyframes lgFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* PIN & Biometric Sheet */
+.lg-security-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
 }
+
+.lg-security-title { font-size: 18px; font-weight: 800; }
+.lg-security-sub { font-size: 12.5px; color: var(--lg-muted); margin-top: 2px; }
+.lg-security-amount {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--lg-blue);
+  margin: 10px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 0 6px;
+}
+
+.lg-pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(15, 23, 42, 0.22);
+  background: transparent;
+  transition: transform 0.22s var(--lg-ease-spring), background 0.18s ease, border-color 0.18s ease;
+}
+
+.lg-pin-dot.is-filled {
+  background: var(--lg-blue);
+  border-color: var(--lg-blue);
+}
+
+.lg-pin-dot.is-bounce {
+  transform: scale(1.34) translateY(-4px);
+}
+
+.lg-pin-dots.is-error {
+  animation: lgShake 0.42s var(--lg-ease-spring);
+}
+
+.lg-pin-dots.is-error .lg-pin-dot {
+  background: #ef4444;
+  border-color: #ef4444;
+}
+
+.lg-pin-dots.is-success .lg-pin-dot {
+  background: #10b981;
+  border-color: #10b981;
+}
+
+.lg-pin-feedback {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lg-muted);
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+
+.lg-pin-feedback.is-error { color: #dc2626; }
+.lg-pin-feedback.is-success { color: #059669; }
+
+.lg-bio-scanner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.lg-bio-ring {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  background: rgba(0, 102, 214, 0.1);
+  color: var(--lg-blue);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: lgBioPulse 1s ease-in-out infinite;
+}
+
+.lg-bio-laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  box-shadow: 0 0 10px #0066d6;
+  animation: lgLaserScan 0.9s ease-in-out infinite;
+}
+
+.lg-bio-label { font-size: 12.5px; font-weight: 700; color: var(--lg-blue); }
+
+.lg-keypad { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.lg-keypad-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+.lg-key-btn {
+  height: 54px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-hairline);
+  background: #f8fafc;
+  color: var(--lg-text);
+  font-size: 20px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s var(--lg-ease-spring), background 0.16s ease;
+}
+
+.lg-key-btn:active { transform: scale(0.92); background: #e2e8f0; }
+.lg-key-bio { background: rgba(0, 102, 214, 0.1); color: var(--lg-blue); border-color: rgba(0, 102, 214, 0.22); }
+.lg-key-action { font-size: 17px; color: var(--lg-muted); }
+
+.lg-pin-hint {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--lg-muted);
+}
+
+.lg-receipt-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+@keyframes lgShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(6px); }
+}
+
+@keyframes lgBioPulse {
+  0%, 100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(0, 102, 214, 0.34); }
+  50% { transform: scale(1.04); box-shadow: 0 0 0 12px rgba(0, 102, 214, 0); }
+}
+
+@keyframes lgLaserScan {
+  0%, 100% { top: 12px; }
+  50% { top: 62px; }
+}
+
+@keyframes lgFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 @keyframes lgSheetUp {
-  from {
-    transform: translateY(28px) scale(0.98);
-    opacity: 0.6;
-  }
-  to {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
+  from { transform: translateY(28px) scale(0.98); opacity: 0.6; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-/* iOS Grouped Inset */
 .lg-group-label {
   font-size: 11.5px;
   font-weight: 700;
@@ -415,11 +526,8 @@
   border-bottom: 1px solid var(--lg-hairline);
 }
 
-.lg-row:last-child {
-  border-bottom: 0;
-}
+.lg-row:last-child { border-bottom: 0; }
 
-/* QRIS switcher */
 .lg-qris-switcher-wrap {
   position: fixed;
   left: 16px;
@@ -454,12 +562,8 @@
   transition: transform 0.16s var(--lg-ease-spring), background 0.2s ease, color 0.2s ease;
 }
 
-.lg-qris-switch-btn.is-active {
-  background: #ffffff;
-  color: var(--lg-text);
-}
+.lg-qris-switch-btn.is-active { background: #ffffff; color: var(--lg-text); }
 
-/* Floating Pill Bottom Nav */
 .lg-nav-wrap {
   position: fixed;
   left: 16px;
@@ -520,13 +624,8 @@
   transition: transform 0.16s var(--lg-ease-spring), color 0.2s ease;
 }
 
-.lg-pill-btn:active {
-  transform: scale(0.94);
-}
-
-.lg-pill-btn[aria-current="page"] {
-  color: var(--lg-blue);
-}
+.lg-pill-btn:active { transform: scale(0.94); }
+.lg-pill-btn[aria-current="page"] { color: var(--lg-blue); }
 
 @media (prefers-reduced-motion: reduce) {
   .lg-view-enter,
@@ -538,7 +637,11 @@
   .lg-service-item,
   .lg-rolling-balance,
   .lg-rolling-balance.is-glow-up,
-  .lg-rolling-balance.is-glow-down {
+  .lg-rolling-balance.is-glow-down,
+  .lg-pin-dot,
+  .lg-pin-dots.is-error,
+  .lg-bio-ring,
+  .lg-bio-laser {
     animation: none;
     transition: none;
     box-shadow: none;

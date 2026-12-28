@@ -1,25 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import api from './api/axios';
-import LiquidGlassNav, { type VersePayTab } from './components/LiquidGlassNav';
+import LiquidGlassNav from './components/LiquidGlassNav';
 
-interface WalletInfo {
-  walletId: string;
-  balance: number;
-  qrPayload?: string;
-  owner?: string;
-  phone?: string;
-}
-
-interface TxItem {
-  id: string;
-  type: string;
-  title: string;
-  counterparty: string;
-  amount: number;
-  status: string;
-}
-
-function formatIDR(amount = 0): string {
+function formatIDR(amount = 0) {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -28,33 +11,47 @@ function formatIDR(amount = 0): string {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<VersePayTab>('home');
+  const [activeTab, setActiveTab] = useState('home');
   const [showBalance, setShowBalance] = useState(true);
-  const [wallet, setWallet] = useState<WalletInfo>({
+  const [wallet, setWallet] = useState({
     walletId: 'VP-8820-9012',
     balance: 100000,
     qrPayload: '',
+    owner: 'Pengguna VersePay',
+    phone: '+6281234567890',
   });
-  const [transactions, setTransactions] = useState<TxItem[]>([]);
+  const [transactions, setTransactions] = useState([]);
   const [recipient, setRecipient] = useState('Budi Demo');
   const [amount, setAmount] = useState('25000');
   const [qrAmount, setQrAmount] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function refreshState(): Promise<void> {
-    const [wRes, tRes] = await Promise.all([
-      api.get('/api/wallet/me'),
-      api.get('/api/transactions'),
-    ]);
-    setWallet(wRes.data as WalletInfo);
-    setTransactions((tRes.data?.items as TxItem[]) || []);
+  async function refreshState() {
+    try {
+      const [wRes, tRes] = await Promise.all([
+        api.get('/api/wallet/me'),
+        api.get('/api/transactions'),
+      ]);
+      const wData = wRes?.data ?? {};
+      const tData = tRes?.data ?? {};
+      setWallet((prev) => ({
+        walletId: wData.walletId ?? prev.walletId,
+        balance: typeof wData.balance === 'number' ? wData.balance : prev.balance,
+        qrPayload: wData.qrPayload ?? prev.qrPayload,
+        owner: wData.owner ?? prev.owner,
+        phone: wData.phone ?? prev.phone,
+      }));
+      setTransactions(Array.isArray(tData.items) ? tData.items : []);
+    } catch {
+      setNotice('Gagal memuat data demo');
+    }
   }
 
   useEffect(() => {
-    void refreshState();
+    refreshState();
   }, []);
 
-  async function handleTopUp(val = 50000): Promise<void> {
+  async function handleTopUp(val = 50000) {
     await api.post('/api/transactions/send', {
       amount: Number(val),
       type: 'TOP_UP',
@@ -65,26 +62,28 @@ export default function App() {
     await refreshState();
   }
 
-  async function handleTransfer(e: React.FormEvent): Promise<void> {
+  async function handleTransfer(e) {
     e.preventDefault();
     const res = await api.post('/api/transactions/send', {
       amount: Number(amount),
       recipient,
       note: `Transfer ke ${recipient}`,
     });
-    if (res.data?.message) {
-      setNotice(String(res.data.message));
+    const data = res?.data ?? {};
+    if (data.message) {
+      setNotice(data.message);
       return;
     }
     setNotice(`Transfer ${formatIDR(Number(amount))} ke ${recipient} berhasil`);
     await refreshState();
   }
 
-  async function handleGenerateQR(e: React.FormEvent): Promise<void> {
+  async function handleGenerateQR(e) {
     e.preventDefault();
     const res = await api.post('/api/wallet/qr', { amount: Number(qrAmount || 0) });
-    setWallet((prev) => ({ ...prev, qrPayload: String(res.data?.qrString || '') }));
-    setNotice('QRIS demo diperbarui');
+    const data = res?.data ?? {};
+    setWallet((prev) => ({ ...prev, qrPayload: data.qrString ?? prev.qrPayload }));
+    setNotice('QRIS diperbarui');
   }
 
   return (
@@ -123,7 +122,7 @@ export default function App() {
             {showBalance ? formatIDR(wallet.balance) : 'Rp •••••••'}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 14 }}>
-            <button type="button" className="lg-btn-secondary" onClick={() => void handleTopUp(50000)}>
+            <button type="button" className="lg-btn-secondary" onClick={() => handleTopUp(50000)}>
               Top-Up
             </button>
             <button type="button" className="lg-btn-secondary" onClick={() => setActiveTab('payments')}>

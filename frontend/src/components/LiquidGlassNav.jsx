@@ -1,13 +1,6 @@
 import React, { useMemo } from 'react';
 
-export type VersePayTab = 'home' | 'history' | 'qris' | 'payments' | 'profile';
-
-interface LiquidGlassNavProps {
-  activeTab?: VersePayTab;
-  onChange?: (tab: VersePayTab) => void;
-}
-
-const TABS: Array<{ id: VersePayTab; label: string; icon: string }> = [
+const TABS = [
   { id: 'home', label: 'Home', icon: '⌂' },
   { id: 'history', label: 'History', icon: '◷' },
   { id: 'qris', label: 'QRIS', icon: '⊞' },
@@ -15,7 +8,7 @@ const TABS: Array<{ id: VersePayTab; label: string; icon: string }> = [
   { id: 'profile', label: 'Profile', icon: '◉' },
 ];
 
-export default function LiquidGlassNav({ activeTab = 'home', onChange }: LiquidGlassNavProps) {
+export default function LiquidGlassNav({ activeTab = 'home', onChange }) {
   const activeIndex = useMemo(() => {
     const idx = TABS.findIndex((t) => t.id === activeTab);
     return idx >= 0 ? idx : 0;
@@ -25,7 +18,7 @@ export default function LiquidGlassNav({ activeTab = 'home', onChange }: LiquidG
     <div className="lg-nav-wrap">
       <nav
         className="lg-pill-bar"
-        style={{ '--lg-idx': activeIndex } as React.CSSProperties}
+        style={{ '--lg-idx': activeIndex }}
         aria-label="Navigasi VersePay"
       >
         <span className="lg-pill-thumb" aria-hidden="true" />

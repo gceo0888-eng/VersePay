@@ -1,9 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  buildDestinationPreview,
+  calculateAdminFee,
+  formatIDR,
+  validateTarget,
+} from '../utils/versePayFormat';
 
 const PPOB_PRODUCTS = {
   pulsa: {
     label: 'Pulsa',
-    placeholder: 'Nomor HP (contoh: 081234567890)',
+    kind: 'phone',
+    placeholder: 'Nomor HP tujuan (contoh: 081234567890)',
     packs: [
       { id: 'p5', title: '5rb', validity: '5 hari', price: 6000, promo: '' },
       { id: 'p10', title: '10rb', validity: '15 hari', price: 11000, promo: 'HEMAT' },
@@ -14,17 +21,19 @@ const PPOB_PRODUCTS = {
   },
   data: {
     label: 'Paket Data',
+    kind: 'phone',
     placeholder: 'Nomor HP tujuan paket data',
     packs: [
       { id: 'd1', title: '5 GB', validity: '7 hari', price: 25000, promo: 'HEMAT' },
       { id: 'd2', title: '15 GB', validity: '30 hari', price: 55000, promo: 'POPULER' },
       { id: 'd3', title: '30 GB', validity: '30 hari', price: 85000, promo: '' },
-      { id: 'd4', title: 'Unlimited App', validity: '30 hari', price: 65000, promo: '' },
+      { id: 'd4', title: 'Unlimited Aplikasi', validity: '30 hari', price: 65000, promo: '' },
     ],
   },
   pln: {
     label: 'Token PLN',
-    placeholder: 'Nomor Meter / ID Pelanggan PLN',
+    kind: 'pln',
+    placeholder: 'ID Pelanggan / Nomor Meter PLN',
     packs: [
       { id: 't20', title: 'Token 20rb', validity: 'Prabayar', price: 21500, promo: '' },
       { id: 't50', title: 'Token 50rb', validity: 'Prabayar', price: 51500, promo: 'POPULER' },
@@ -34,6 +43,7 @@ const PPOB_PRODUCTS = {
   },
   pdam: {
     label: 'Air PDAM',
+    kind: 'id',
     placeholder: 'Nomor Pelanggan PDAM',
     packs: [
       { id: 'w1', title: 'Tagihan 35rb', validity: 'Periode ini', price: 36500, promo: '' },
@@ -42,6 +52,7 @@ const PPOB_PRODUCTS = {
   },
   internet: {
     label: 'Internet',
+    kind: 'id',
     placeholder: 'ID Pelanggan Fiber / WiFi',
     packs: [
       { id: 'n1', title: 'Paket 150rb', validity: '30 hari', price: 150000, promo: '' },
@@ -51,10 +62,10 @@ const PPOB_PRODUCTS = {
 };
 
 const EWALLET_PROVIDERS = [
-  { id: 'dana', name: 'VersePay → DANA', tag: 'DN' },
-  { id: 'gopay', name: 'VersePay → GoPay', tag: 'GP' },
-  { id: 'ovo', name: 'VersePay → OVO', tag: 'OV' },
-  { id: 'shopeepay', name: 'VersePay → ShopeePay', tag: 'SP' },
+  { id: 'dana', name: 'VersePay → DANA', shortName: 'DANA', tag: 'DN' },
+  { id: 'gopay', name: 'VersePay → GoPay', shortName: 'GoPay', tag: 'GP' },
+  { id: 'ovo', name: 'VersePay → OVO', shortName: 'OVO', tag: 'OV' },
+  { id: 'shopeepay', name: 'VersePay → ShopeePay', shortName: 'ShopeePay', tag: 'SP' },
 ];
 
 const EWALLET_PRESETS = [20000, 50000, 100000, 200000, 500000];
@@ -65,10 +76,10 @@ const GAMES = [
     name: 'Free Fire',
     tag: 'FF',
     diamond: [
-      { id: 'ff70', title: '70 Diamonds', validity: 'Instan UID', price: 10000, promo: 'PROMO' },
-      { id: 'ff140', title: '140 Diamonds', validity: 'Instan UID', price: 19500, promo: 'PROMO' },
-      { id: 'ff355', title: '355 Diamonds', validity: 'Instan UID', price: 48000, promo: '' },
-      { id: 'ff720', title: '720 Diamonds', validity: 'Instan UID', price: 95000, promo: '' },
+      { id: 'ff70', title: '70 Diamond', validity: 'UID Instan', price: 10000, promo: 'PROMO' },
+      { id: 'ff140', title: '140 Diamond', validity: 'UID Instan', price: 19500, promo: 'PROMO' },
+      { id: 'ff355', title: '355 Diamond', validity: 'UID Instan', price: 48000, promo: '' },
+      { id: 'ff720', title: '720 Diamond', validity: 'UID Instan', price: 95000, promo: '' },
     ],
     membership: [
       { id: 'ffm1', title: 'Weekly Lite', validity: '7 hari', price: 28000, promo: 'PROMO' },
@@ -80,9 +91,9 @@ const GAMES = [
     name: 'Mobile Legends',
     tag: 'ML',
     diamond: [
-      { id: 'ml86', title: '86 Diamonds', validity: 'Zone ID', price: 21000, promo: 'PROMO' },
-      { id: 'ml172', title: '172 Diamonds', validity: 'Zone ID', price: 42000, promo: '' },
-      { id: 'ml257', title: '257 Diamonds', validity: 'Zone ID', price: 62000, promo: '' },
+      { id: 'ml86', title: '86 Diamond', validity: 'Zone ID', price: 21000, promo: 'PROMO' },
+      { id: 'ml172', title: '172 Diamond', validity: 'Zone ID', price: 42000, promo: '' },
+      { id: 'ml257', title: '257 Diamond', validity: 'Zone ID', price: 62000, promo: '' },
     ],
     membership: [
       { id: 'mlw', title: 'Weekly Diamond Pass', validity: '7 hari', price: 27500, promo: 'PROMO' },
@@ -93,41 +104,48 @@ const GAMES = [
     name: 'Roblox',
     tag: 'RBX',
     diamond: [
-      { id: 'rbx80', title: '80 Robux', validity: 'Voucher Code', price: 18500, promo: 'PROMO' },
-      { id: 'rbx400', title: '400 Robux', validity: 'Voucher Code', price: 82000, promo: '' },
+      { id: 'rbx80', title: '80 Robux', validity: 'Kode Voucher', price: 18500, promo: 'PROMO' },
+      { id: 'rbx400', title: '400 Robux', validity: 'Kode Voucher', price: 82000, promo: '' },
     ],
     membership: [
-      { id: 'rbx1m', title: 'Roblox Gift 100rb', validity: 'Digital Pass', price: 100000, promo: '' },
+      { id: 'rbx1m', title: 'Gift Card 100rb', validity: 'Pass Digital', price: 100000, promo: '' },
     ],
   },
 ];
 
-function formatIDR(n = 0) {
-  return `Rp ${Number(n).toLocaleString('id-ID')}`;
-}
-
 export default function PaymentsView({ initialService, onPayService }) {
-  const [section, setSection] = useState('ppob'); // 'ppob' | 'ewallet' | 'games'
-  const [activeSubmenu, setActiveSubmenu] = useState(initialService || null);
+  const [section, setSection] = useState('ppob');
+  const [activeSubmenu, setActiveSubmenu] = useState(null);
 
-  // State PPOB
   const [ppobKey, setPpobKey] = useState('pulsa');
   const [ppobTarget, setPpobTarget] = useState('');
   const [selectedPack, setSelectedPack] = useState(PPOB_PRODUCTS.pulsa.packs[1]);
 
-  // State E-Wallet
   const [walletProvider, setWalletProvider] = useState(EWALLET_PROVIDERS[0]);
   const [walletPhone, setWalletPhone] = useState('');
   const [walletAmount, setWalletAmount] = useState(50000);
 
-  // State Game & Voucher
   const [selectedGame, setSelectedGame] = useState(GAMES[0]);
-  const [gameTab, setGameTab] = useState('diamond'); // 'diamond' | 'membership'
+  const [gameTab, setGameTab] = useState('diamond');
   const [gameUid, setGameUid] = useState('');
   const [selectedGamePack, setSelectedGamePack] = useState(GAMES[0].diamond[0]);
 
-  // Konfirmasi sheet
+  const [errorText, setErrorText] = useState('');
   const [confirmSheet, setConfirmSheet] = useState(null);
+
+  useEffect(() => {
+    if (!initialService) return;
+    if (initialService.startsWith('ppob:')) {
+      const key = initialService.replace('ppob:', '');
+      if (PPOB_PRODUCTS[key]) {
+        setSection('ppob');
+        setPpobKey(key);
+        setSelectedPack(PPOB_PRODUCTS[key].packs[0]);
+        setActiveSubmenu(`ppob:${key}`);
+        setErrorText('');
+      }
+    }
+  }, [initialService]);
 
   const currentPpob = PPOB_PRODUCTS[ppobKey] || PPOB_PRODUCTS.pulsa;
   const gamePacks = useMemo(
@@ -140,12 +158,14 @@ export default function PaymentsView({ initialService, onPayService }) {
     setPpobKey(key);
     setSelectedPack(PPOB_PRODUCTS[key].packs[0]);
     setActiveSubmenu(`ppob:${key}`);
+    setErrorText('');
   }
 
   function openWalletMenu(provider) {
     setSection('ewallet');
     setWalletProvider(provider);
     setActiveSubmenu('ewallet');
+    setErrorText('');
   }
 
   function openGameMenu(game) {
@@ -154,23 +174,53 @@ export default function PaymentsView({ initialService, onPayService }) {
     setGameTab('diamond');
     setSelectedGamePack(game.diamond[0]);
     setActiveSubmenu('games');
+    setErrorText('');
   }
 
-  function requestConfirm(payload) {
-    setConfirmSheet(payload);
+  function prepareConfirm({ kind, rawTarget, label, category, detail, baseAmount, note }) {
+    const check = validateTarget(kind, rawTarget);
+    if (!check.ok) {
+      setErrorText(check.error);
+      return;
+    }
+    const amt = Number(baseAmount || 0);
+    if (amt < 5000) {
+      setErrorText('Nominal transaksi minimal Rp 5.000.');
+      return;
+    }
+
+    const preview = buildDestinationPreview(kind, check.normalized, label);
+    const adminFee = calculateAdminFee(category, amt);
+    const totalAmount = amt + adminFee;
+
+    setErrorText('');
+    setConfirmSheet({
+      title: `Konfirmasi ${label}`,
+      target: check.normalized,
+      accountName: preview.accountName,
+      status: preview.status,
+      detail,
+      baseAmount: amt,
+      adminFee,
+      amount: totalAmount,
+      recipient: `${preview.accountName} (${check.normalized})`,
+      note,
+      source: category,
+    });
   }
 
   function executePay() {
     if (!confirmSheet) return;
-    onPayService?.(confirmSheet);
+    const payload = confirmSheet;
     setConfirmSheet(null);
+    onPayService?.(payload);
   }
 
   return (
     <div key={activeSubmenu || section} className="lg-view-enter">
       <div>
-        <h1 className="lg-large-title">Payments</h1>
-        <p className="lg-subtitle">Pilih kategori lalu atur detail di menu masing-masing</p>
+        <h1 className="lg-large-title">Pembayaran</h1>
+        <p className="lg-subtitle">Pilih layanan, cek tujuan, lalu verifikasi keamanan</p>
       </div>
 
       <div className="lg-chip-row">
@@ -186,6 +236,7 @@ export default function PaymentsView({ initialService, onPayService }) {
             onClick={() => {
               setSection(c.id);
               setActiveSubmenu(null);
+              setErrorText('');
             }}
           >
             {c.label}
@@ -193,7 +244,6 @@ export default function PaymentsView({ initialService, onPayService }) {
         ))}
       </div>
 
-      {/* MENU UTAMA KATEGORI (tanpa langsung paksa input nomor di depan) */}
       {!activeSubmenu && section === 'ppob' && (
         <section className="lg-surface">
           <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 10 }}>Layanan PPOB VersePay</div>
@@ -216,12 +266,12 @@ export default function PaymentsView({ initialService, onPayService }) {
 
       {!activeSubmenu && section === 'ewallet' && (
         <section className="lg-surface">
-          <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 10 }}>Top-Up E-Wallet</div>
+          <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 10 }}>Isi Saldo E-Wallet</div>
           <div className="lg-service-grid">
             {EWALLET_PROVIDERS.map((p) => (
               <button key={p.id} type="button" className="lg-service-item" onClick={() => openWalletMenu(p)}>
                 <div className="lg-service-icon">{p.tag}</div>
-                <span>{p.name.replace('VersePay → ', '')}</span>
+                <span>{p.shortName}</span>
               </button>
             ))}
           </div>
@@ -230,7 +280,7 @@ export default function PaymentsView({ initialService, onPayService }) {
 
       {!activeSubmenu && section === 'games' && (
         <section className="lg-surface">
-          <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 10 }}>VersePay Games & Voucher</div>
+          <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 10 }}>VersePay Game & Voucher</div>
           <div className="lg-service-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             {GAMES.map((g) => (
               <button key={g.id} type="button" className="lg-service-item" onClick={() => openGameMenu(g)}>
@@ -242,7 +292,6 @@ export default function PaymentsView({ initialService, onPayService }) {
         </section>
       )}
 
-      {/* SUB-MENU PPOB (Pulsa, Paket Data, Token PLN, dll.) */}
       {activeSubmenu?.startsWith('ppob:') && (
         <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -255,7 +304,10 @@ export default function PaymentsView({ initialService, onPayService }) {
           <input
             className="lg-input"
             value={ppobTarget}
-            onChange={(e) => setPpobTarget(e.target.value)}
+            onChange={(e) => {
+              setPpobTarget(e.target.value);
+              if (errorText) setErrorText('');
+            }}
             placeholder={currentPpob.placeholder}
           />
 
@@ -280,26 +332,28 @@ export default function PaymentsView({ initialService, onPayService }) {
             })}
           </div>
 
+          {errorText && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{errorText}</div>}
+
           <button
             type="button"
             className="lg-btn-primary"
             onClick={() =>
-              requestConfirm({
-                title: `Konfirmasi ${currentPpob.label}`,
-                target: ppobTarget.trim() || '081234567890',
+              prepareConfirm({
+                kind: currentPpob.kind,
+                rawTarget: ppobTarget,
+                label: currentPpob.label,
+                category: 'ppob',
                 detail: `${selectedPack.title} (${selectedPack.validity})`,
-                recipient: `${currentPpob.label} • ${ppobTarget.trim() || '081234567890'}`,
-                amount: selectedPack.price,
-                note: `Pembelian ${currentPpob.label} ${selectedPack.title}`,
+                baseAmount: selectedPack.price,
+                note: `${currentPpob.label} ${selectedPack.title}`,
               })
             }
           >
-            Lanjutkan • {formatIDR(selectedPack.price)}
+            Cek & Lanjutkan • {formatIDR(selectedPack.price)}
           </button>
         </section>
       )}
 
-      {/* SUB-MENU E-WALLET (Preset 20rb/50rb/100rb + Nominal Kustom) */}
       {activeSubmenu === 'ewallet' && (
         <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -313,8 +367,11 @@ export default function PaymentsView({ initialService, onPayService }) {
             className="lg-input"
             type="tel"
             value={walletPhone}
-            onChange={(e) => setWalletPhone(e.target.value)}
-            placeholder="Nomor HP akun e-wallet tujuan"
+            onChange={(e) => {
+              setWalletPhone(e.target.value);
+              if (errorText) setErrorText('');
+            }}
+            placeholder={`Nomor HP akun ${walletProvider.shortName}`}
           />
 
           <div className="lg-preset-grid">
@@ -325,7 +382,7 @@ export default function PaymentsView({ initialService, onPayService }) {
                 className={`lg-preset-btn ${Number(walletAmount) === val ? 'is-active' : ''}`}
                 onClick={() => setWalletAmount(val)}
               >
-                {val >= 1000 ? `${val / 1000}rb` : formatIDR(val)}
+                {`${val / 1000}rb`}
               </button>
             ))}
           </div>
@@ -339,30 +396,32 @@ export default function PaymentsView({ initialService, onPayService }) {
             placeholder="Nominal kustom (IDR)"
           />
 
+          {errorText && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{errorText}</div>}
+
           <button
             type="button"
             className="lg-btn-primary"
             onClick={() =>
-              requestConfirm({
-                title: `Konfirmasi ${walletProvider.name}`,
-                target: walletPhone.trim() || '081234567890',
-                detail: 'Top-Up Instan E-Wallet',
-                recipient: `${walletProvider.name} (${walletPhone.trim() || '081234567890'})`,
-                amount: Number(walletAmount || 0),
-                note: `Top-Up ${walletProvider.name}`,
+              prepareConfirm({
+                kind: 'ewallet',
+                rawTarget: walletPhone,
+                label: `Isi ${walletProvider.shortName}`,
+                category: 'ewallet',
+                detail: `Saldo ${walletProvider.shortName} Instan`,
+                baseAmount: Number(walletAmount || 0),
+                note: `Isi Saldo ${walletProvider.shortName}`,
               })
             }
           >
-            Lanjutkan • {formatIDR(Number(walletAmount || 0))}
+            Cek & Lanjutkan • {formatIDR(Number(walletAmount || 0))}
           </button>
         </section>
       )}
 
-      {/* SUB-MENU GAME & VOUCHER (VersePay Games) */}
       {activeSubmenu === 'games' && (
         <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontWeight: 800, fontSize: 17 }}>VersePay Games • {selectedGame.name}</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>VersePay Game • {selectedGame.name}</div>
             <button type="button" className="lg-link-btn" onClick={() => setActiveSubmenu(null)}>
               ‹ Kembali
             </button>
@@ -394,8 +453,11 @@ export default function PaymentsView({ initialService, onPayService }) {
           <input
             className="lg-input"
             value={gameUid}
-            onChange={(e) => setGameUid(e.target.value)}
-            placeholder={`User ID / Zone ID ${selectedGame.name}`}
+            onChange={(e) => {
+              setGameUid(e.target.value);
+              if (errorText) setErrorText('');
+            }}
+            placeholder={`Masukkan User ID / Zone ID ${selectedGame.name}`}
           />
 
           <div className="lg-pack-grid">
@@ -419,26 +481,28 @@ export default function PaymentsView({ initialService, onPayService }) {
             })}
           </div>
 
+          {errorText && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{errorText}</div>}
+
           <button
             type="button"
             className="lg-btn-primary"
             onClick={() =>
-              requestConfirm({
-                title: `Konfirmasi ${selectedGame.name}`,
-                target: gameUid.trim() || 'UID-DEMO-01',
+              prepareConfirm({
+                kind: 'game',
+                rawTarget: gameUid,
+                label: selectedGame.name,
+                category: 'game',
                 detail: `${selectedGamePack.title} (${selectedGamePack.validity})`,
-                recipient: `${selectedGame.name} • ${gameUid.trim() || 'UID-DEMO-01'}`,
-                amount: selectedGamePack.price,
+                baseAmount: selectedGamePack.price,
                 note: `Voucher ${selectedGame.name} ${selectedGamePack.title}`,
               })
             }
           >
-            Lanjutkan • {formatIDR(selectedGamePack.price)}
+            Cek & Lanjutkan • {formatIDR(selectedGamePack.price)}
           </button>
         </section>
       )}
 
-      {/* SHEET KONFIRMASI PEMBAYARAN */}
       {confirmSheet && (
         <div className="lg-sheet-backdrop" onClick={() => setConfirmSheet(null)}>
           <div className="lg-sheet" onClick={(e) => e.stopPropagation()}>
@@ -447,12 +511,20 @@ export default function PaymentsView({ initialService, onPayService }) {
               <div style={{ fontWeight: 800, fontSize: 18 }}>{confirmSheet.title}</div>
               <div className="lg-inset-list">
                 <div className="lg-row">
-                  <span style={{ color: 'var(--lg-muted)' }}>Tujuan</span>
-                  <strong>{confirmSheet.target}</strong>
+                  <span style={{ color: 'var(--lg-muted)' }}>Akun / Tujuan</span>
+                  <strong>{confirmSheet.accountName}</strong>
+                </div>
+                <div className="lg-row">
+                  <span style={{ color: 'var(--lg-muted)' }}>Status</span>
+                  <strong style={{ color: 'var(--lg-teal)' }}>{confirmSheet.status}</strong>
                 </div>
                 <div className="lg-row">
                   <span style={{ color: 'var(--lg-muted)' }}>Paket</span>
                   <strong>{confirmSheet.detail}</strong>
+                </div>
+                <div className="lg-row">
+                  <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
+                  <strong>{formatIDR(confirmSheet.adminFee)}</strong>
                 </div>
                 <div className="lg-row">
                   <span style={{ color: 'var(--lg-muted)' }}>Total Bayar</span>
@@ -464,7 +536,7 @@ export default function PaymentsView({ initialService, onPayService }) {
                   Batal
                 </button>
                 <button type="button" className="lg-btn-primary" onClick={executePay}>
-                  Bayar Sekarang
+                  Lanjut PIN
                 </button>
               </div>
             </div>

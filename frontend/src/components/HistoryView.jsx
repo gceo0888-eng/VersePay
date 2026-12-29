@@ -42,6 +42,43 @@ export default function HistoryView({
     const isCredit = Number(selectedTx.amount) >= 0;
     const absAmount = Math.abs(Number(selectedTx.amount || 0));
     const fee = Number(selectedTx.adminFee || 0);
+    const baseAmount = Math.max(0, absAmount - fee);
+    const typeLabel = isCredit ? 'TOP UP / MASUK' : 'PEMBAYARAN / KELUAR';
+
+    async function handleCopyId() {
+      try {
+        await navigator.clipboard?.writeText(selectedTx.id);
+        onNotice?.(`ID ${selectedTx.id} disalin`);
+      } catch {
+        onNotice?.(`ID: ${selectedTx.id}`);
+      }
+    }
+
+    async function handleShareReceipt() {
+      const text = [
+        `VersePay • Rincian Transaksi`,
+        `Status: Selesai`,
+        `Nominal: ${isCredit ? '+' : '-'}${formatIDR(absAmount)}`,
+        `Layanan: ${selectedTx.title || 'Transaksi'}`,
+        `Tujuan: ${selectedTx.counterparty || 'VersePay'}`,
+        `ID: ${selectedTx.id}`,
+      ].join('\n');
+
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        try {
+          await navigator.share({ title: 'Struk VersePay', text });
+          return;
+        } catch {
+          // Fallback ke clipboard
+        }
+      }
+      try {
+        await navigator.clipboard?.writeText(text);
+        onNotice?.('Ringkasan struk disalin');
+      } catch {
+        onNotice?.('Struk siap dibagikan');
+      }
+    }
 
     return (
       <div className="lg-view-enter">
@@ -57,87 +94,94 @@ export default function HistoryView({
             ← Kembali
           </button>
           <div style={{ fontWeight: 800, fontSize: 16 }}>Rincian Transaksi</div>
-          <button
-            type="button"
-            className="lg-link-btn"
-            onClick={async () => {
-              try {
-                await navigator.clipboard?.writeText(selectedTx.id);
-                onNotice?.(`ID ${selectedTx.id} disalin`);
-              } catch {
-                onNotice?.(`ID: ${selectedTx.id}`);
-              }
-            }}
-          >
+          <button type="button" className="lg-link-btn" onClick={handleCopyId}>
             Salin ID
           </button>
         </div>
 
-        <section className="lg-surface" style={{ textAlign: 'center', padding: '22px 18px' }}>
-          <span className="lg-receipt-badge">Selesai</span>
-          <div
-            style={{
-              fontSize: 30,
-              fontWeight: 800,
-              marginTop: 10,
-              color: isCredit ? 'var(--lg-teal)' : 'var(--lg-blue)',
-            }}
-          >
-            {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
+        <section className="vp-receipt-card">
+          <div className="vp-receipt-banner">
+            <span className="vp-receipt-brand">VERSEPAY</span>
+            <span className="vp-receipt-status-pill">✓ Selesai</span>
           </div>
-          <div style={{ fontWeight: 700, fontSize: 15, marginTop: 4 }}>
-            {selectedTx.title || 'Transaksi'}
+
+          <div className="vp-receipt-hero">
+            <div
+              className="vp-receipt-amount"
+              style={{ color: isCredit ? '#0d9488' : '#0066e3' }}
+            >
+              {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
+            </div>
+            <div className="vp-receipt-title">{selectedTx.title || 'Transaksi'}</div>
+            <div className="vp-receipt-sub">{selectedTx.counterparty || 'VersePay Sandbox'}</div>
+            <span className="vp-receipt-type-chip">{typeLabel}</span>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--lg-muted)', marginTop: 2 }}>
-            {selectedTx.counterparty || 'VersePay Sandbox'}
+
+          <div className="vp-receipt-summary">
+            <div className="vp-receipt-total-row">
+              <span>Total Bayar</span>
+              <strong>{formatIDR(absAmount)}</strong>
+            </div>
+            <div className="vp-receipt-kv">
+              <span>Nominal Dasar</span>
+              <strong>{formatIDR(baseAmount)}</strong>
+            </div>
+            <div className="vp-receipt-kv">
+              <span>Biaya Admin</span>
+              <strong>{fee === 0 ? 'Gratis' : formatIDR(fee)}</strong>
+            </div>
+            <div className="vp-receipt-kv">
+              <span>Metode Pembayaran</span>
+              <strong>{String(selectedTx.authMethod || 'Saldo VersePay').toUpperCase()}</strong>
+            </div>
+          </div>
+
+          <div className="vp-receipt-divider" />
+
+          <div className="vp-receipt-meta">
+            <div className="vp-receipt-kv">
+              <span>Status</span>
+              <strong style={{ color: '#0d9488' }}>Selesai</strong>
+            </div>
+            <div className="vp-receipt-kv">
+              <span>ID Transaksi</span>
+              <button type="button" className="vp-receipt-id-btn" onClick={handleCopyId}>
+                {selectedTx.id}
+              </button>
+            </div>
+            <div className="vp-receipt-kv">
+              <span>Waktu</span>
+              <strong>{formatDateID(selectedTx.createdAt)}</strong>
+            </div>
+          </div>
+
+          <div className="vp-receipt-actions">
+            <button type="button" className="lg-btn-secondary" onClick={handleShareReceipt}>
+              Bagikan Struk
+            </button>
+            {!isCredit && (
+              <button
+                type="button"
+                className="lg-btn-primary"
+                onClick={() => {
+                  const target = selectedTx;
+                  setSelectedTx(null);
+                  onDetailVisibilityChange?.(false);
+                  onRepeatTransaction?.({
+                    recipient: target.counterparty,
+                    amount: absAmount,
+                    baseAmount,
+                    adminFee: fee,
+                    note: target.title || 'Transaksi Ulang',
+                    source: target.category || 'history',
+                  });
+                }}
+              >
+                Transaksi Ulang
+              </button>
+            )}
           </div>
         </section>
-
-        <div className="lg-group-label">Rincian Transaksi</div>
-        <section className="lg-inset-list">
-          <div className="lg-row">
-            <span style={{ color: 'var(--lg-muted)' }}>Status</span>
-            <strong style={{ color: 'var(--lg-teal)' }}>Selesai</strong>
-          </div>
-          <div className="lg-row">
-            <span style={{ color: 'var(--lg-muted)' }}>Metode</span>
-            <strong>{selectedTx.authMethod || 'Saldo VersePay'}</strong>
-          </div>
-          <div className="lg-row">
-            <span style={{ color: 'var(--lg-muted)' }}>ID Transaksi</span>
-            <strong>{selectedTx.id}</strong>
-          </div>
-          <div className="lg-row">
-            <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
-            <strong>{formatIDR(fee)}</strong>
-          </div>
-          <div className="lg-row">
-            <span style={{ color: 'var(--lg-muted)' }}>Waktu</span>
-            <strong>{formatDateID(selectedTx.createdAt)}</strong>
-          </div>
-        </section>
-
-        {!isCredit && (
-          <button
-            type="button"
-            className="lg-btn-primary"
-            onClick={() => {
-              const target = selectedTx;
-              setSelectedTx(null);
-              onDetailVisibilityChange?.(false);
-              onRepeatTransaction?.({
-                recipient: target.counterparty,
-                amount: absAmount,
-                baseAmount: Math.max(0, absAmount - fee),
-                adminFee: fee,
-                note: target.title || 'Transaksi Ulang',
-                source: target.category || 'history',
-              });
-            }}
-          >
-            Transaksi Ulang
-          </button>
-        )}
 
         <button
           type="button"

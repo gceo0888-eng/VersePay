@@ -1,142 +1,127 @@
-const STORAGE_KEY = 'versepay_demo_ledger_v1';
+import { MAX_WALLET_BALANCE, validateTopUpAmount } from './walletLimits';
 
-export const DEFAULT_DEMO_STATE = {
+const STORAGE_KEY = 'versepay_demo_state_v1';
+
+const DEFAULT_DEMO_STATE = {
   loggedIn: true,
-  locked: false,
-  autoLockEnabled: true,
-  pin: '246810',
-  registeredPhones: ['+6281234567890'],
+  pin: '123456',
   biometricEnabled: true,
   notificationsEnabled: true,
   language: 'id',
+  registeredPhones: ['6289876543211'],
   wallet: {
-    owner: 'Pengguna VersePay',
-    phone: '+6281234567890',
+    owner: 'Pengguna 3211',
+    phone: '6289876543211',
     walletId: 'VP-8820-9012',
-    balance: 137500,
+    balance: 250000,
     qrPayload: 'VERSEPAY|VP-8820-9012|STATIC',
     qrAmount: 0,
   },
   transactions: [
     {
-      id: 'VP-INIT-001',
-      title: 'Saldo Awal Demo',
-      counterparty: 'VersePay Sandbox',
-      amount: 100000,
+      id: 'VP-900101',
+      title: 'Top-Up Saldo',
+      counterparty: 'QRIS Top-Up',
+      amount: 250000,
       adminFee: 0,
+      authMethod: 'qris',
       category: 'topup',
-      status: 'SUCCESS',
-      authMethod: 'system',
-      createdAt: '2026-12-28T12:04:00.000Z',
-    },
-    {
-      id: 'VP-INIT-002',
-      title: 'Voucher MLBB 86 Diamonds',
-      counterparty: 'Moonton Official',
-      amount: -22500,
-      adminFee: 1500,
-      category: 'game',
-      status: 'SUCCESS',
-      authMethod: 'pin',
-      createdAt: '2026-12-28T14:20:00.000Z',
-    },
-    {
-      id: 'VP-INIT-003',
-      title: 'Top-Up DANA Instan',
-      counterparty: '081234567890',
-      amount: -50000,
-      adminFee: 1000,
-      category: 'ewallet',
-      status: 'SUCCESS',
-      authMethod: 'biometric',
-      createdAt: '2026-12-28T16:45:00.000Z',
-    },
-    {
-      id: 'VP-INIT-004',
-      title: 'Cashback Promo Pengguna Baru',
-      counterparty: 'VersePay Rewards',
-      amount: 110000,
-      adminFee: 0,
-      category: 'promo',
-      status: 'SUCCESS',
-      authMethod: 'system',
-      createdAt: '2026-12-28T18:10:00.000Z',
+      createdAt: '2026-12-29T06:00:00.000Z',
     },
   ],
 };
+
+function sanitizeState(raw) {
+  const base = raw && typeof raw === 'object' ? raw : {};
+  const wallet = {
+    ...DEFAULT_DEMO_STATE.wallet,
+    ...(base.wallet && typeof base.wallet === 'object' ? base.wallet : {}),
+  };
+  const numericBalance = Math.max(0, Number(wallet.balance) || 0);
+  wallet.balance = Math.min(numericBalance, MAX_WALLET_BALANCE);
+
+  const transactions = Array.isArray(base.transactions)
+    ? base.transactions
+    : DEFAULT_DEMO_STATE.transactions;
+
+  return {
+    ...DEFAULT_DEMO_STATE,
+    ...base,
+    registeredPhones: Array.isArray(base.registeredPhones)
+      ? base.registeredPhones
+      : DEFAULT_DEMO_STATE.registeredPhones,
+    wallet,
+    transactions,
+  };
+}
 
 export function loadDemoState() {
   if (typeof window === 'undefined') return DEFAULT_DEMO_STATE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_DEMO_STATE;
-    const parsed = JSON.parse(raw);
-    const phones = Array.isArray(parsed.registeredPhones) && parsed.registeredPhones.length > 0
-      ? parsed.registeredPhones
-      : DEFAULT_DEMO_STATE.registeredPhones;
-    return {
-      ...DEFAULT_DEMO_STATE,
-      ...parsed,
-      locked: false,
-      registeredPhones: phones,
-      wallet: {
-        ...DEFAULT_DEMO_STATE.wallet,
-        ...(parsed.wallet || {}),
-      },
-      transactions: Array.isArray(parsed.transactions)
-        ? parsed.transactions
-        : DEFAULT_DEMO_STATE.transactions,
-    };
+    return sanitizeState(JSON.parse(raw));
   } catch {
     return DEFAULT_DEMO_STATE;
   }
 }
 
-export function saveDemoState(state) {
+export function saveDemoState(nextState) {
   if (typeof window === 'undefined') return;
   try {
-    const { locked: _locked, ...persistable } = state;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeState(nextState)));
   } catch {
-    // Abaikan error quota storage
+    // Abaikan jika storage penuh atau diblokir
   }
 }
 
-export function applyDemoTransaction(state, payload) {
-  const numericAmount = Number(payload?.amount || 0);
-  const adminFee = Math.max(0, Number(payload?.adminFee || 0));
-  if (!Number.isFinite(numericAmount) || numericAmount === 0) {
-    return { ok: false, message: 'Nominal transaksi tidak valid.' };
+export function applyDemoTransaction(state, payload = {}) {
+  const current = sanitizeState(state);
+  const currentBalance = Number(current.wallet.balance || 0);
+  const rawAmount = Number(payload.amount || 0);
+  const adminFee = Math.max(0, Number(payload.adminFee || 0));
+
+  if (!Number.isFinite(rawAmount) || rawAmount === 0) {
+    return { ok: false, message: 'Nominal transaksi tidak valid.', state: current };
   }
 
-  const currentBalance = Number(state.wallet?.balance || 0);
-  const nextBalance = currentBalance + numericAmount;
-  if (nextBalance < 0) {
-    return { ok: false, message: 'Saldo tidak mencukupi.' };
+  const isIncoming = payload.type === 'TOP_UP' || rawAmount > 0;
+  const absAmount = Math.abs(rawAmount);
+
+  if (isIncoming) {
+    const check = validateTopUpAmount(currentBalance, absAmount);
+    if (!check.ok) {
+      return { ok: false, message: check.message, state: current };
+    }
+  } else if (currentBalance < absAmount) {
+    return { ok: false, message: 'Saldo tidak mencukupi.', state: current };
   }
 
-  const isCredit = numericAmount > 0;
-  const tx = {
-    id: `VP-${Math.floor(100000 + Math.random() * 900000)}`,
-    title: payload.note || (isCredit ? 'Saldo Masuk' : 'Transaksi Keluar'),
-    counterparty: payload.recipient || 'VersePay User',
-    amount: numericAmount,
+  const nextBalance = isIncoming
+    ? Math.min(MAX_WALLET_BALANCE, currentBalance + absAmount)
+    : Math.max(0, currentBalance - absAmount);
+
+  const txId = `VP-${Math.floor(100000 + Math.random() * 900000)}`;
+  const transaction = {
+    id: txId,
+    title: payload.note || (isIncoming ? 'Top-Up Saldo' : 'Transaksi Keluar'),
+    counterparty: payload.recipient || (isIncoming ? 'QRIS Top-Up' : 'VersePay'),
+    amount: isIncoming ? absAmount : -absAmount,
     adminFee,
-    category: payload.category || (isCredit ? 'topup' : 'transfer'),
-    status: 'SUCCESS',
-    authMethod: payload.authMethod || 'pin',
+    authMethod: payload.authMethod || (isIncoming ? 'qris' : 'pin'),
+    category: payload.category || (isIncoming ? 'topup' : 'payments'),
     createdAt: new Date().toISOString(),
   };
 
-  const nextState = {
-    ...state,
+  const nextState = sanitizeState({
+    ...current,
     wallet: {
-      ...state.wallet,
+      ...current.wallet,
       balance: nextBalance,
     },
-    transactions: [tx, ...(state.transactions || [])],
-  };
+    transactions: [transaction, ...current.transactions],
+  });
 
   saveDemoState(nextState);
-  return { ok: true, state: nextState, transaction: tx };
+  return { ok: true, state: nextState, transaction };
 }

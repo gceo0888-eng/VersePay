@@ -1,144 +1,96 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { formatIDR } from '../utils/versePayFormat';
 
-function buildQrMatrix(seedText = 'VERSEPAY') {
+function buildQrMatrix(payload) {
   const size = 21;
   let hash = 2166136261;
-  for (let i = 0; i < seedText.length; i += 1) {
-    hash ^= seedText.charCodeAt(i);
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
 
   const cells = [];
   for (let r = 0; r < size; r += 1) {
     for (let c = 0; c < size; c += 1) {
-      const inTopLeft = r < 7 && c < 7;
-      const inTopRight = r < 7 && c >= size - 7;
-      const inBottomLeft = r >= size - 7 && c < 7;
-
+      const inFinder =
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= size - 7) ||
+        (r >= size - 7 && c < 7);
       let dark = false;
-      if (inTopLeft || inTopRight || inBottomLeft) {
-        const lr = inBottomLeft ? r - (size - 7) : r;
-        const lc = inTopRight ? c - (size - 7) : c;
-        const border = lr === 0 || lr === 6 || lc === 0 || lc === 6;
-        const center = lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4;
-        dark = border || center;
+      if (inFinder) {
+        const lr = r >= size - 7 ? r - (size - 7) : r;
+        const lc = c >= size - 7 ? c - (size - 7) : c;
+        dark =
+          lr === 0 ||
+          lr === 6 ||
+          lc === 0 ||
+          lc === 6 ||
+          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
       } else {
-        const mix = (hash ^ (r * 73856093) ^ (c * 19349663)) >>> 0;
-        dark = (mix % 5) < 2;
+        const mix = (hash ^ (r * 37 + c * 17) ^ ((r * c) % 13)) >>> 0;
+        dark = mix % 3 === 0;
       }
-
-      if (dark) {
-        cells.push(<rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" rx="0.18" />);
-      }
+      cells.push(dark);
     }
   }
-  return cells;
+  return { size, cells };
 }
 
 export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
-  const [mode, setMode] = useState('display'); // 'display' | 'scan'
-  const [dynamicAmount, setDynamicAmount] = useState('');
-  const [scanPayload, setScanPayload] = useState('WARUNG-KOPI-VERSEPAY-01');
-  const [cameraState, setCameraState] = useState('idle'); // 'idle' | 'active' | 'fallback'
-  const [cameraMessage, setCameraMessage] = useState('');
-
+  const [mode, setMode] = useState('show'); // 'show' | 'scan'
+  const [qrAmount, setQrAmount] = useState(String(wallet?.qrAmount || ''));
+  const [merchantCode, setMerchantCode] = useState('WARUNG-KOPI-VERSEPAY-01');
+  const [cameraStatus, setCameraStatus] = useState('Menyiapkan kamera...');
   const videoRef = useRef(null);
-  const streamRef = useRef(null);
 
-  const payloadText =
-    wallet?.qrPayload || `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
-
-  const matrixCells = useMemo(() => buildQrMatrix(payloadText), [payloadText]);
-
-  function stopCamera() {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-  }
+  const payload =
+    wallet?.qrPayload ||
+    `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
+  const matrix = buildQrMatrix(payload);
 
   useEffect(() => {
-    if (mode !== 'scan') {
-      stopCamera();
-      setCameraState('idle');
-      return undefined;
-    }
-
+    if (mode !== 'scan') return undefined;
+    let stream = null;
     let cancelled = false;
 
     async function startCamera() {
-      if (!navigator?.mediaDevices?.getUserMedia) {
-        setCameraState('fallback');
-        setCameraMessage('Browser tidak mendukung akses kamera langsung.');
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        setCameraStatus('Kamera tidak tersedia — mode simulasi QR aktif');
         return;
       }
-
-      setCameraState('idle');
-      setCameraMessage('Meminta izin kamera...');
-
       try {
-        let stream = null;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false,
-          });
-        } catch {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false,
-          });
-        }
-
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
-
-        streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
-        setCameraState('active');
-        setCameraMessage('');
-      } catch (err) {
-        if (cancelled) return;
-        setCameraState('fallback');
-        setCameraMessage(
-          err?.name === 'NotAllowedError'
-            ? 'Izin kamera ditolak. Gunakan input kode merchant di bawah.'
-            : 'Kamera tidak tersedia di perangkat ini. Gunakan input kode merchant.'
-        );
+        setCameraStatus('Arahkan QRIS ke dalam kotak persegi');
+      } catch {
+        setCameraStatus('Izin kamera ditolak — gunakan kode merchant di bawah');
       }
     }
 
     startCamera();
-
     return () => {
       cancelled = true;
-      stopCamera();
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
     };
   }, [mode]);
 
-  function handleUpdateQr(e) {
-    e.preventDefault();
-    onGenerateQr?.(Number(dynamicAmount || 0));
-  }
-
-  function handleSimulateScan(e) {
-    e.preventDefault();
-    const target = scanPayload.trim() || 'MERCHANT-VERSEPAY-DEMO';
-    stopCamera();
-    onScanPay?.(target);
-  }
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="lg-view-enter">
       <div>
         <h1 className="lg-large-title">QRIS</h1>
         <p className="lg-subtitle">Tunjukkan kode QRIS atau pindai merchant untuk bayar</p>
@@ -149,9 +101,9 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
           <button
             type="button"
             role="tab"
-            aria-selected={mode === 'display'}
-            className={`lg-qris-switch-btn ${mode === 'display' ? 'is-active' : ''}`}
-            onClick={() => setMode('display')}
+            aria-selected={mode === 'show'}
+            className={`lg-qris-switch-btn ${mode === 'show' ? 'is-active' : ''}`}
+            onClick={() => setMode('show')}
           >
             QRIS Saya
           </button>
@@ -167,92 +119,85 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
         </div>
       </div>
 
-      {mode === 'display' ? (
-        <section
-          key="display"
-          className="lg-surface lg-view-enter"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: 20 }}
-        >
+      {mode === 'show' ? (
+        <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
           <div className="lg-qr-frame">
-            <svg
-              viewBox="0 0 21 21"
-              width="196"
-              height="196"
-              fill="#0f172a"
-              role="img"
-              aria-label="Kode QRIS VersePay"
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${matrix.size}, 10px)`,
+                gap: 0,
+                width: matrix.size * 10,
+                height: matrix.size * 10,
+              }}
             >
-              {matrixCells}
-            </svg>
+              {matrix.cells.map((dark, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: 10,
+                    height: 10,
+                    background: dark ? '#0b1324' : '#ffffff',
+                  }}
+                />
+              ))}
+            </div>
             <div className="lg-qr-center-badge">VP</div>
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--lg-blue)' }}>
-              QRIS • {wallet?.walletId || 'VP-8820-9012'}
-            </div>
-            {Number(wallet?.qrAmount || 0) > 0 && (
-              <div style={{ fontWeight: 800, fontSize: 18, marginTop: 2 }}>
-                {formatIDR(wallet.qrAmount)}
-              </div>
-            )}
-            <div style={{ fontSize: 11.5, color: 'var(--lg-muted)', marginTop: 4, wordBreak: 'break-all' }}>
-              {payloadText}
-            </div>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>{wallet?.owner || 'VersePay User'}</div>
+            <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{payload}</div>
           </div>
 
-          <form onSubmit={handleUpdateQr} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ width: '100%', display: 'flex', gap: 8 }}>
             <input
-              className="lg-input"
               type="number"
               min="0"
-              value={dynamicAmount}
-              onChange={(e) => setDynamicAmount(e.target.value)}
-              placeholder="Nominal dinamis (opsional, mis. 20000)"
+              className="lg-input"
+              placeholder="Nominal dinamis (opsional)"
+              value={qrAmount}
+              onChange={(e) => setQrAmount(e.target.value)}
             />
-            <button type="submit" className="lg-btn-primary">
-              Perbarui QRIS
+            <button
+              type="button"
+              className="lg-btn-primary"
+              onClick={() => onGenerateQr?.(Number(qrAmount || 0))}
+            >
+              Update
             </button>
-          </form>
+          </div>
         </section>
       ) : (
-        <section
-          key="scan"
-          className="lg-surface lg-view-enter"
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-        >
-          <div className="lg-scan-viewport">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="lg-scan-video"
-              style={{ display: cameraState === 'active' ? 'block' : 'none' }}
-            />
-            <div className="lg-scan-reticle" />
-            <div className="lg-bio-laser" />
-            {cameraState !== 'active' && (
-              <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', color: '#ffffff' }}>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>Kamera QRIS</div>
-                <div style={{ fontSize: 12, opacity: 0.88, marginTop: 4 }}>
-                  {cameraMessage || 'Menyiapkan kamera...'}
-                </div>
-              </div>
-            )}
+        <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="vp-scanner-square">
+            <video ref={videoRef} className="lg-scan-video" playsInline muted />
+            <div className="vp-scanner-vignette" />
+            <div className="vp-scanner-box">
+              <span className="vp-corner vp-corner--tl" />
+              <span className="vp-corner vp-corner--tr" />
+              <span className="vp-corner vp-corner--bl" />
+              <span className="vp-corner vp-corner--br" />
+              <div className="vp-scan-beam" />
+            </div>
+            <div className="vp-scanner-caption">{cameraStatus}</div>
           </div>
 
-          <form onSubmit={handleSimulateScan} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <input
-              className="lg-input"
-              value={scanPayload}
-              onChange={(e) => setScanPayload(e.target.value)}
-              placeholder="Kode merchant QRIS"
-            />
-            <button type="submit" className="lg-btn-primary">
-              Bayar Merchant (Rp 15.000)
-            </button>
-          </form>
+          <input
+            type="text"
+            className="lg-input"
+            value={merchantCode}
+            onChange={(e) => setMerchantCode(e.target.value)}
+            placeholder="Kode merchant QRIS"
+          />
+
+          <button
+            type="button"
+            className="lg-btn-primary"
+            onClick={() => onScanPay?.(merchantCode.trim() || 'MERCHANT-QRIS')}
+          >
+            Bayar Merchant ({formatIDR(15000)})
+          </button>
         </section>
       )}
     </div>

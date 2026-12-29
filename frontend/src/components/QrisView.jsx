@@ -1,5 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatIDR } from '../utils/versePayFormat';
+
+const SAMPLE_MERCHANTS = [
+  'VERSEPAY|MERCHANT|KOPI-KENANGAN-01|15000',
+  'VERSEPAY|MERCHANT|WARUNG-NUSANTARA|25000',
+  'VERSEPAY|MERCHANT|MINIMARKET-JKT|45000',
+];
 
 function buildQrMatrix(payload) {
   const size = 21;
@@ -37,133 +43,178 @@ function buildQrMatrix(payload) {
 }
 
 export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
-  const [mode, setMode] = useState('show'); // 'show' | 'scan'
-  const [qrAmount, setQrAmount] = useState(
-    wallet?.qrAmount && Number(wallet.qrAmount) > 0 ? String(wallet.qrAmount) : ''
+  const [mode, setMode] = useState('scan'); // 'scan' | 'myqr'
+  const [qrAmountDigits, setQrAmountDigits] = useState(
+    wallet?.qrAmount ? String(wallet.qrAmount) : ''
   );
-  const [dynamicAmount, setDynamicAmount] = useState(() => {
-    const raw = Number(wallet?.qrAmount || 0);
-    return raw > 0 ? raw : 0;
-  });
-  const [merchantCode, setMerchantCode] = useState('WARUNG-KOPI-VERSEPAY-01');
-  const [cameraStatus, setCameraStatus] = useState('Menyiapkan kamera...');
-  const videoRef = useRef(null);
+  const [uploadedPreview, setUploadedPreview] = useState('');
+  const [uploadedPayload, setUploadedPayload] = useState('');
+  const [scanStatus, setScanStatus] = useState('Siap memindai kode QRIS');
+  const [scanning, setScanning] = useState(false);
 
-  const isDynamic = dynamicAmount > 0;
-  const payload = isDynamic
-    ? `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|DYNAMIC|${dynamicAmount}`
-    : wallet?.qrPayload || `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
-  const matrix = buildQrMatrix(payload);
+  const fileInputRef = useRef(null);
+  const scanTimerRef = useRef(null);
 
-  useEffect(() => {
-    const raw = Number(wallet?.qrAmount || 0);
-    if (raw > 0) {
-      setDynamicAmount(raw);
-      setQrAmount(String(raw));
-    }
-  }, [wallet?.qrAmount]);
+  const walletId = wallet?.walletId || 'VP-8820-9012';
+  const myQrPayload =
+    wallet?.qrPayload || `VERSEPAY|${walletId}|STATIC`;
+  const qrMatrix = useMemo(() => buildQrMatrix(myQrPayload), [myQrPayload]);
 
   useEffect(() => {
-    if (mode !== 'scan') return undefined;
-    let stream = null;
-    let cancelled = false;
-
-    async function startCamera() {
-      if (
-        typeof navigator === 'undefined' ||
-        !navigator.mediaDevices?.getUserMedia
-      ) {
-        setCameraStatus('Kamera tidak tersedia — mode simulasi QR aktif');
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        setCameraStatus('Arahkan QRIS ke dalam kotak persegi');
-      } catch {
-        setCameraStatus('Izin kamera ditolak — gunakan kode merchant di bawah');
-      }
-    }
-
-    startCamera();
     return () => {
-      cancelled = true;
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+      if (uploadedPreview && uploadedPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(uploadedPreview);
       }
     };
-  }, [mode]);
+  }, [uploadedPreview]);
 
-  function handleCreateDynamic() {
-    const val = Math.max(0, Number(qrAmount || 0));
-    setDynamicAmount(val);
-    onGenerateQr?.(val);
+  function handleGalleryUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (uploadedPreview && uploadedPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(uploadedPreview);
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const cleanName = file.name
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .toUpperCase();
+    const payload = `VERSEPAY|GALLERY|${cleanName || 'QR-IMAGE'}|20000`;
+
+    setUploadedPreview(objectUrl);
+    setUploadedPayload(payload);
+    setScanStatus(`QR galeri terbaca: ${file.name}`);
   }
 
-  function handleResetStatic() {
-    setDynamicAmount(0);
-    setQrAmount('');
-    onGenerateQr?.(0);
+  function handleSimulateScanSuccess() {
+    if (scanning) return;
+    setScanning(true);
+    setScanStatus('Memverifikasi payload QRIS...');
+
+    const pickedPayload =
+      uploadedPayload ||
+      SAMPLE_MERCHANTS[Math.floor(Math.random() * SAMPLE_MERCHANTS.length)];
+
+    scanTimerRef.current = setTimeout(() => {
+      setScanning(false);
+      setScanStatus(`Terdeteksi: ${pickedPayload}`);
+      onScanPay?.(pickedPayload);
+    }, 650);
+  }
+
+  function handleApplyDynamicQr(e) {
+    e.preventDefault();
+    const numeric = Number(String(qrAmountDigits || '').replace(/\D/g, '') || 0);
+    onGenerateQr?.(numeric);
   }
 
   return (
     <div className="lg-view-enter">
       <div>
         <h1 className="lg-large-title">QRIS</h1>
-        <p className="lg-subtitle">Tunjukkan kode QRIS atau pindai merchant untuk bayar</p>
+        <p className="lg-subtitle">Scan pembayaran atau tampilkan QRIS VersePay</p>
       </div>
 
-      <div className="lg-qris-inline-wrap">
-        <div className="lg-qris-switcher" role="tablist" aria-label="Mode QRIS">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'show'}
-            className={`lg-qris-switch-btn ${mode === 'show' ? 'is-active' : ''}`}
-            onClick={() => setMode('show')}
-          >
-            QRIS Saya
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'scan'}
-            className={`lg-qris-switch-btn ${mode === 'scan' ? 'is-active' : ''}`}
-            onClick={() => setMode('scan')}
-          >
-            Scan Kamera
-          </button>
-        </div>
+      <div className="lg-chip-row">
+        <button
+          type="button"
+          className={`lg-chip ${mode === 'scan' ? 'is-active' : ''}`}
+          onClick={() => setMode('scan')}
+        >
+          Scan QRIS
+        </button>
+        <button
+          type="button"
+          className={`lg-chip ${mode === 'myqr' ? 'is-active' : ''}`}
+          onClick={() => setMode('myqr')}
+        >
+          QRIS Saya
+        </button>
       </div>
 
-      {mode === 'show' ? (
+      {mode === 'scan' ? (
+        <section className="lg-surface vp-scanner-card">
+          <div className="vp-scanner-frame" role="region" aria-label="Simulasi kamera QRIS">
+            {uploadedPreview ? (
+              <img
+                src={uploadedPreview}
+                alt="Preview QR dari galeri"
+                className="vp-scanner-preview-img"
+              />
+            ) : (
+              <div className="vp-scanner-grid-bg" />
+            )}
+
+            <span className="vp-corner vp-corner--tl" />
+            <span className="vp-corner vp-corner--tr" />
+            <span className="vp-corner vp-corner--bl" />
+            <span className="vp-corner vp-corner--br" />
+
+            <div className={`vp-laser-line ${scanning ? 'is-fast' : ''}`} />
+          </div>
+
+          <div className="vp-scanner-status">{scanStatus}</div>
+          {uploadedPayload && (
+            <div className="vp-scanner-payload">{uploadedPayload}</div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={handleGalleryUpload}
+          />
+
+          <div className="vp-scanner-actions">
+            <button
+              type="button"
+              className="lg-btn-secondary"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Upload QR dari Galeri
+            </button>
+            <button
+              type="button"
+              className="lg-btn-primary"
+              disabled={scanning}
+              onClick={handleSimulateScanSuccess}
+            >
+              {scanning ? 'Memindai...' : 'Simulasi Scan Berhasil'}
+            </button>
+          </div>
+        </section>
+      ) : (
         <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>Kode QRIS Aktif</div>
+              <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{walletId}</div>
+            </div>
+            <span className="lg-receipt-badge">
+              {wallet?.qrAmount > 0 ? 'DINAMIS' : 'STATIS'}
+            </span>
+          </div>
+
           <div className="lg-qr-frame">
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: `repeat(${matrix.size}, 10px)`,
+                gridTemplateColumns: `repeat(${qrMatrix.size}, 9px)`,
                 gap: 0,
-                width: matrix.size * 10,
-                height: matrix.size * 10,
+                width: qrMatrix.size * 9,
+                height: qrMatrix.size * 9,
               }}
             >
-              {matrix.cells.map((dark, idx) => (
+              {qrMatrix.cells.map((dark, idx) => (
                 <div
                   key={idx}
                   style={{
-                    width: 10,
-                    height: 10,
+                    width: 9,
+                    height: 9,
                     background: dark ? '#0b1324' : '#ffffff',
                   }}
                 />
@@ -172,87 +223,39 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
             <div className="lg-qr-center-badge">VP</div>
           </div>
 
-          {isDynamic ? (
-            <div
-              style={{
-                fontWeight: 900,
-                fontSize: 26,
-                color: 'var(--lg-blue)',
-                fontVariantNumeric: 'tabular-nums',
-                textAlign: 'center',
-              }}
-            >
-              {formatIDR(dynamicAmount)}
-            </div>
-          ) : (
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 15 }}>{wallet?.owner || 'VersePay User'}</div>
-              <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{payload}</div>
-            </div>
-          )}
+          <div style={{ fontSize: 12, color: 'var(--lg-muted)', textAlign: 'center', wordBreak: 'break-all' }}>
+            {myQrPayload}
+          </div>
 
-          <div style={{ width: '100%', display: 'flex', gap: 8 }}>
+          <form onSubmit={handleApplyDynamicQr} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
               className="lg-input"
-              placeholder="Nominal dinamis (opsional)"
-              value={qrAmount}
-              onChange={(e) => setQrAmount(e.target.value)}
+              placeholder="Nominal QRIS dinamis (kosongkan untuk statis)"
+              value={qrAmountDigits ? Number(qrAmountDigits).toLocaleString('id-ID') : ''}
+              onChange={(e) => setQrAmountDigits(e.target.value.replace(/\D/g, ''))}
             />
-            <button
-              type="button"
-              className="lg-btn-primary"
-              onClick={handleCreateDynamic}
-            >
-              Buat
-            </button>
-          </div>
-
-          {isDynamic && (
-            <button
-              type="button"
-              className="lg-btn-secondary"
-              style={{ width: '100%' }}
-              onClick={handleResetStatic}
-            >
-              Kembali ke QRIS Statis
-            </button>
-          )}
-        </section>
-      ) : (
-        <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="vp-scanner-square">
-            <video ref={videoRef} className="lg-scan-video" playsInline muted />
-            <div className="vp-scanner-vignette" />
-            <div className="vp-scanner-box">
-              <span className="vp-corner vp-corner--tl" />
-              <span className="vp-corner vp-corner--tr" />
-              <span className="vp-corner vp-corner--bl" />
-              <span className="vp-corner vp-corner--br" />
-              <div className="vp-scan-beam" />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button
+                type="button"
+                className="lg-btn-secondary"
+                onClick={() => {
+                  setQrAmountDigits('');
+                  onGenerateQr?.(0);
+                }}
+              >
+                Reset Statis
+              </button>
+              <button type="submit" className="lg-btn-primary">
+                {Number(qrAmountDigits || 0) > 0
+                  ? `Set ${formatIDR(Number(qrAmountDigits))}`
+                  : 'Perbarui QRIS'}
+              </button>
             </div>
-            <div className="vp-scanner-caption">{cameraStatus}</div>
-          </div>
-
-          <input
-            type="text"
-            className="lg-input"
-            value={merchantCode}
-            onChange={(e) => setMerchantCode(e.target.value)}
-            placeholder="Kode merchant QRIS"
-          />
-
-          <button
-            type="button"
-            className="lg-btn-primary"
-            onClick={() => onScanPay?.(merchantCode.trim() || 'MERCHANT-QRIS')}
-          >
-            Bayar Merchant ({formatIDR(15000)})
-          </button>
+          </form>
         </section>
       )}
     </div>
   );
 }
- 

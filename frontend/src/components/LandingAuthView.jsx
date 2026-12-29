@@ -1,17 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { formatIDR } from '../utils/versePayFormat';
+import React, { useEffect, useRef, useState } from 'react';
 
 const DEMO_OTP = '1234';
 
 export default function LandingAuthView({ wallet, savedPin = '123456', onCompleteAuth }) {
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
   const [step, setStep] = useState('phone'); // 'phone' | 'otp' | 'pin' | 'confirmPin'
-  const [phone, setPhone] = useState(wallet?.phone || '081234567890');
-  const [otp, setOtp] = useState('');
-  const [pin, setPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
+  const [phone, setPhone] = useState(() => {
+    const raw = String(wallet?.phone || '').replace(/\D/g, '');
+    if (raw.startsWith('62')) return raw.slice(2);
+    if (raw.startsWith('0')) return raw.slice(1);
+    return raw;
+  });
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
+  const [pinDigits, setPinDigits] = useState(['', '', '', '', '', '']);
+  const [confirmDigits, setConfirmDigits] = useState(['', '', '', '', '', '']);
+  const [revealPin, setRevealPin] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [cooldown, setCooldown] = useState(0);
+
+  const otpRefs = useRef([]);
+  const pinRefs = useRef([]);
+  const confirmRefs = useRef([]);
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -22,250 +32,382 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
   function switchMode(nextMode) {
     setAuthMode(nextMode);
     setStep('phone');
-    setOtp('');
-    setPin('');
-    setConfirmPin('');
+    setOtpDigits(['', '', '', '']);
+    setPinDigits(['', '', '', '', '', '']);
+    setConfirmDigits(['', '', '', '', '', '']);
+    setRevealPin(false);
     setError('');
+    setInfo('');
   }
 
   function handleSendOtp(e) {
     e.preventDefault();
     const digits = phone.replace(/\D/g, '');
-    if (digits.length < 9) {
-      setError('Masukkan nomor HP aktif minimal 9 digit.');
+    if (digits.length < 9 || digits.length > 13) {
+      setError('Masukkan nomor HP aktif (9–13 digit setelah +62).');
       return;
     }
     setError('');
-    setCooldown(30);
+    setInfo('');
+    setCooldown(32);
     setStep('otp');
+    setTimeout(() => otpRefs.current[0]?.focus(), 140);
   }
 
-  function handleVerifyOtp(e) {
-    e.preventDefault();
-    if (otp.trim() !== DEMO_OTP) {
+  function updateDigitArray(setter, refs, idx, value, onComplete) {
+    const clean = value.replace(/\D/g, '').slice(-1);
+    setter((prev) => {
+      const next = [...prev];
+      next[idx] = clean;
+      if (clean && idx < refs.current.length - 1) {
+        setTimeout(() => refs.current[idx + 1]?.focus(), 10);
+      }
+      if (next.every((d) => d !== '')) {
+        setTimeout(() => onComplete?.(next.join('')), 120);
+      }
+      return next;
+    });
+  }
+
+  function handleDigitKeyDown(arr, setter, refs, idx, e) {
+    if (e.key === 'Backspace' && !arr[idx] && idx > 0) {
+      setter((prev) => {
+        const next = [...prev];
+        next[idx - 1] = '';
+        return next;
+      });
+      refs.current[idx - 1]?.focus();
+    }
+  }
+
+  function verifyOtpValue(code) {
+    if (code !== DEMO_OTP) {
       setError(`Kode OTP salah. Gunakan ${DEMO_OTP} untuk demo.`);
+      setOtpDigits(['', '', '', '']);
+      setTimeout(() => otpRefs.current[0]?.focus(), 80);
       return;
     }
     setError('');
+    setPinDigits(['', '', '', '', '', '']);
     setStep('pin');
+    setTimeout(() => pinRefs.current[0]?.focus(), 140);
   }
 
-  function handlePinStep(e) {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(pin)) {
-      setError('PIN harus terdiri dari 6 digit angka.');
+  function handlePinValue(code) {
+    if (!/^\d{6}$/.test(code)) {
+      setError('PIN harus 6 digit angka.');
       return;
     }
 
     if (authMode === 'register') {
       setError('');
+      setConfirmDigits(['', '', '', '', '', '']);
       setStep('confirmPin');
+      setTimeout(() => confirmRefs.current[0]?.focus(), 140);
       return;
     }
 
-    if (pin !== savedPin) {
-      setError(`PIN tidak cocok. PIN demo saat ini: ${savedPin}.`);
+    if (code !== savedPin) {
+      setError(`PIN tidak cocok. PIN demo: ${savedPin}.`);
+      setPinDigits(['', '', '', '', '', '']);
+      setTimeout(() => pinRefs.current[0]?.focus(), 80);
       return;
     }
 
     setError('');
     onCompleteAuth?.({
       mode: 'login',
-      phone: phone.trim(),
-      pin,
+      phone: `+62${phone.replace(/\D/g, '')}`,
+      pin: code,
     });
   }
 
-  function handleConfirmRegisterPin(e) {
-    e.preventDefault();
-    if (confirmPin !== pin) {
-      setError('Konfirmasi PIN tidak sama dengan PIN sebelumnya.');
+  function handleConfirmValue(code) {
+    const firstPin = pinDigits.join('');
+    if (code !== firstPin) {
+      setError('Konfirmasi PIN tidak sama. Ulangi lagi.');
+      setConfirmDigits(['', '', '', '', '', '']);
+      setTimeout(() => confirmRefs.current[0]?.focus(), 80);
       return;
     }
     setError('');
     onCompleteAuth?.({
       mode: 'register',
-      phone: phone.trim(),
-      pin,
+      phone: `+62${phone.replace(/\D/g, '')}`,
+      pin: code,
     });
   }
 
-  const stepsOrder =
-    authMode === 'register'
-      ? ['No HP', 'OTP', 'PIN', 'Konfirmasi']
-      : ['No HP', 'OTP', 'PIN'];
+  const isRegister = authMode === 'register';
+  const greetingTitle = isRegister ? 'Selamat Datang' : 'Selamat Datang Kembali';
+  const greetingSubtitle = isRegister
+    ? 'Buat akun baru dan amankan dompet digitalmu.'
+    : 'Masuk untuk melanjutkan transaksi & cek saldo.';
 
-  const activeIdx =
-    step === 'phone' ? 0 : step === 'otp' ? 1 : step === 'pin' ? 2 : 3;
+  const phoneReady = phone.replace(/\D/g, '').length >= 9;
 
   return (
-    <div className="lg-view-enter" style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <section className="lg-balance-card" style={{ padding: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', opacity: 0.9 }}>
-            VERSEPAY
-          </span>
-          <span style={{ fontSize: 12, opacity: 0.9 }}>
-            Saldo: {formatIDR(wallet?.balance || 0)}
-          </span>
-        </div>
-        <h1 style={{ fontSize: 24, fontWeight: 800, margin: '8px 0 4px' }}>
-          {authMode === 'login' ? 'Masuk ke VersePay' : 'Daftar Akun VersePay'}
-        </h1>
-        <p style={{ fontSize: 12.5, opacity: 0.88, margin: 0 }}>
-          {authMode === 'login'
-            ? 'Verifikasi nomor HP, kode OTP, lalu PIN 6-digit.'
-            : 'Buat akun baru: No HP → OTP → PIN → Konfirmasi PIN.'}
-        </p>
-      </section>
-
-      <div className="lg-auth-tabs">
+    <div className="lg-dana-auth lg-view-enter">
+      <div className="lg-dana-topbar">
         <button
           type="button"
-          className={`lg-auth-tab ${authMode === 'login' ? 'is-active' : ''}`}
+          className="lg-dana-back"
+          onClick={() => {
+            if (step === 'confirmPin') setStep('pin');
+            else if (step === 'pin') setStep('otp');
+            else if (step === 'otp') setStep('phone');
+            else switchMode(isRegister ? 'login' : 'register');
+          }}
+          aria-label="Kembali"
+        >
+          ‹
+        </button>
+
+        <div className="lg-dana-brand">
+          <span className="lg-dana-brand-dot">VP</span>
+          <span className="lg-dana-brand-text">VersePay</span>
+        </div>
+
+        <div style={{ width: 34 }} />
+      </div>
+
+      <div className="lg-dana-greeting">
+        <h1 className="lg-dana-title">{greetingTitle}</h1>
+        <p className="lg-dana-sub">{greetingSubtitle}</p>
+      </div>
+
+      <div className="lg-dana-mode-switch" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isRegister}
+          className={`lg-dana-mode-btn ${!isRegister ? 'is-active' : ''}`}
           onClick={() => switchMode('login')}
         >
           Login
         </button>
         <button
           type="button"
-          className={`lg-auth-tab ${authMode === 'register' ? 'is-active' : ''}`}
+          role="tab"
+          aria-selected={isRegister}
+          className={`lg-dana-mode-btn ${isRegister ? 'is-active' : ''}`}
           onClick={() => switchMode('register')}
         >
           Daftar
         </button>
       </div>
 
-      <div className="lg-step-strip">
-        {stepsOrder.map((label, idx) => (
-          <div key={label} className={`lg-step-pill ${idx <= activeIdx ? 'is-done' : ''}`}>
-            {idx + 1}. {label}
-          </div>
-        ))}
-      </div>
-
-      <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div key={`${authMode}-${step}`} className="lg-auth-step-enter">
         {step === 'phone' && (
-          <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>Masukkan Nomor HP</div>
-            <input
-              className="lg-input"
-              type="tel"
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (error) setError('');
-              }}
-              placeholder="081234567890"
-              required
-            />
-            {error && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{error}</div>}
-            <button type="submit" className="lg-btn-primary">
-              Kirim Kode OTP
+          <form onSubmit={handleSendOtp} className="lg-dana-card">
+            <div className="lg-dana-field-labels">
+              <span>Negara</span>
+              <span>Nomor HP</span>
+            </div>
+
+            <div className="lg-dana-phone-row">
+              <div className="lg-dana-country">
+                <span className="lg-flag-id" aria-hidden="true" />
+                <span>+62</span>
+              </div>
+              <input
+                className="lg-dana-phone-input"
+                type="tel"
+                inputMode="numeric"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value.replace(/\D/g, ''));
+                  if (error) setError('');
+                }}
+                placeholder="811-1234-5678"
+                autoFocus
+              />
+            </div>
+
+            <div className="lg-dana-helper-row">
+              <span>Nomor hilang atau tidak aktif?</span>
+              <button
+                type="button"
+                className="lg-dana-helper-btn"
+                onClick={() => setInfo('Gunakan nomor aktif atau lanjutkan dengan nomor demo +6281234567890.')}
+              >
+                Ganti nomor ›
+              </button>
+            </div>
+
+            {info && <div className="lg-dana-info">{info}</div>}
+            {error && <div className="lg-dana-error">{error}</div>}
+
+            <p className="lg-dana-terms">
+              Kami akan menggunakan nomor ini sebagai ID akunmu. Dengan melanjutkan, kamu menyetujui S&amp;K serta Kebijakan Privasi VersePay.
+            </p>
+
+            <button
+              type="submit"
+              className={`lg-dana-submit ${phoneReady ? 'is-ready' : ''}`}
+            >
+              LANJUTKAN
             </button>
           </form>
         )}
 
         {step === 'otp' && (
-          <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 16 }}>Verifikasi OTP</div>
-              <button type="button" className="lg-link-btn" onClick={() => setStep('phone')}>
-                ‹ Ubah No HP
+          <div className="lg-dana-card" style={{ textAlign: 'center' }}>
+            <div className="lg-dana-card-title">Masukkan OTP</div>
+            <div className="lg-dana-card-sub">
+              Kode OTP telah dikirim ke <strong>+62{phone}</strong> (Demo: <strong>{DEMO_OTP}</strong>)
+            </div>
+
+            <div className="lg-otp-boxes">
+              {otpDigits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => { otpRefs.current[idx] = el; }}
+                  className="lg-otp-box"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => {
+                    if (error) setError('');
+                    updateDigitArray(setOtpDigits, otpRefs, idx, e.target.value, verifyOtpValue);
+                  }}
+                  onKeyDown={(e) => handleDigitKeyDown(otpDigits, setOtpDigits, otpRefs, idx, e)}
+                />
+              ))}
+            </div>
+
+            {error && <div className="lg-dana-error">{error}</div>}
+
+            <div className="lg-dana-otp-actions">
+              <button
+                type="button"
+                className="lg-dana-link"
+                onClick={() => setStep('phone')}
+              >
+                NOMOR HILANG?
+              </button>
+              <button
+                type="button"
+                className="lg-dana-link"
+                disabled={cooldown > 0}
+                onClick={() => {
+                  setCooldown(32);
+                  setInfo(`OTP baru dikirim (Demo: ${DEMO_OTP})`);
+                }}
+              >
+                {cooldown > 0 ? `KIRIM ULANG (${cooldown}S)` : 'KIRIM ULANG'}
               </button>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--lg-muted)' }}>
-              Kode dikirim ke <strong>{phone}</strong> (OTP Demo: <strong>{DEMO_OTP}</strong>)
-            </div>
-            <input
-              className="lg-input"
-              type="text"
-              inputMode="numeric"
-              maxLength={4}
-              value={otp}
-              onChange={(e) => {
-                setOtp(e.target.value.replace(/\D/g, ''));
-                if (error) setError('');
-              }}
-              placeholder="Masukkan 4 digit OTP"
-              required
-            />
-            {error && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{error}</div>}
-            <button type="submit" className="lg-btn-primary">
-              Lanjut ke PIN
-            </button>
-            <button
-              type="button"
-              className="lg-btn-secondary"
-              disabled={cooldown > 0}
-              onClick={() => setCooldown(30)}
-            >
-              {cooldown > 0 ? `Kirim ulang OTP (${cooldown}d)` : 'Kirim Ulang OTP'}
-            </button>
-          </form>
+          </div>
         )}
 
         {step === 'pin' && (
-          <form onSubmit={handlePinStep} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 16 }}>
-                {authMode === 'register' ? 'Buat PIN 6-Digit' : 'Masukkan PIN 6-Digit'}
-              </div>
-              <button type="button" className="lg-link-btn" onClick={() => setStep('otp')}>
-                ‹ OTP
+          <div className="lg-dana-card" style={{ textAlign: 'center' }}>
+            <div className="lg-dana-card-title">
+              {isRegister ? 'Buat PIN VersePay' : 'Masukkan PIN VersePay'}
+            </div>
+            <div className="lg-dana-card-sub">
+              {isRegister
+                ? 'Gunakan 6 digit angka yang mudah diingat.'
+                : `PIN demo saat ini: ${savedPin}`}
+            </div>
+
+            <div className="lg-pin-boxes">
+              {pinDigits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => { pinRefs.current[idx] = el; }}
+                  className="lg-pin-box"
+                  type={revealPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => {
+                    if (error) setError('');
+                    updateDigitArray(setPinDigits, pinRefs, idx, e.target.value, handlePinValue);
+                  }}
+                  onKeyDown={(e) => handleDigitKeyDown(pinDigits, setPinDigits, pinRefs, idx, e)}
+                />
+              ))}
+            </div>
+
+            {error && <div className="lg-dana-error">{error}</div>}
+
+            <div className="lg-dana-pin-tools">
+              <button
+                type="button"
+                className="lg-dana-pill-btn"
+                onClick={() => setRevealPin((v) => !v)}
+              >
+                {revealPin ? 'SEMBUNYIKAN' : 'TAMPILKAN'}
               </button>
+              {!isRegister && (
+                <button
+                  type="button"
+                  className="lg-dana-link"
+                  onClick={() => {
+                    setError('');
+                    setInfo(`Gunakan PIN demo: ${savedPin}`);
+                  }}
+                >
+                  LUPA PIN?
+                </button>
+              )}
             </div>
-            <input
-              className="lg-input"
-              type="password"
-              inputMode="numeric"
-              maxLength={6}
-              value={pin}
-              onChange={(e) => {
-                setPin(e.target.value.replace(/\D/g, ''));
-                if (error) setError('');
-              }}
-              placeholder="6 digit angka"
-              required
-            />
-            <div style={{ fontSize: 11.5, color: 'var(--lg-muted)' }}>
-              PIN Demo: {savedPin}
-            </div>
-            {error && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{error}</div>}
-            <button type="submit" className="lg-btn-primary">
-              {authMode === 'register' ? 'Lanjut Konfirmasi PIN' : 'Masuk ke Home'}
-            </button>
-          </form>
+          </div>
         )}
 
         {step === 'confirmPin' && (
-          <form onSubmit={handleConfirmRegisterPin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 16 }}>Konfirmasi PIN 6-Digit</div>
-              <button type="button" className="lg-link-btn" onClick={() => setStep('pin')}>
-                ‹ Ulangi PIN
+          <div className="lg-dana-card" style={{ textAlign: 'center' }}>
+            <div className="lg-dana-card-title">Konfirmasi PIN VersePay</div>
+            <div className="lg-dana-card-sub">
+              Ketik ulang 6 digit PIN untuk menyelesaikan pendaftaran.
+            </div>
+
+            <div className="lg-pin-boxes">
+              {confirmDigits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => { confirmRefs.current[idx] = el; }}
+                  className="lg-pin-box"
+                  type={revealPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => {
+                    if (error) setError('');
+                    updateDigitArray(setConfirmDigits, confirmRefs, idx, e.target.value, handleConfirmValue);
+                  }}
+                  onKeyDown={(e) => handleDigitKeyDown(confirmDigits, setConfirmDigits, confirmRefs, idx, e)}
+                />
+              ))}
+            </div>
+
+            {error && <div className="lg-dana-error">{error}</div>}
+
+            <div className="lg-dana-pin-tools">
+              <button
+                type="button"
+                className="lg-dana-pill-btn"
+                onClick={() => setRevealPin((v) => !v)}
+              >
+                {revealPin ? 'SEMBUNYIKAN' : 'TAMPILKAN'}
+              </button>
+              <button
+                type="button"
+                className="lg-dana-link"
+                onClick={() => {
+                  setConfirmDigits(['', '', '', '', '', '']);
+                  setStep('pin');
+                }}
+              >
+                UBAH PIN
               </button>
             </div>
-            <input
-              className="lg-input"
-              type="password"
-              inputMode="numeric"
-              maxLength={6}
-              value={confirmPin}
-              onChange={(e) => {
-                setConfirmPin(e.target.value.replace(/\D/g, ''));
-                if (error) setError('');
-              }}
-              placeholder="Ketik ulang 6 digit PIN"
-              required
-            />
-            {error && <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{error}</div>}
-            <button type="submit" className="lg-btn-primary">
-              Selesai & Masuk ke Home
-            </button>
-          </form>
+          </div>
         )}
-      </section>
+      </div>
     </div>
   );
 }

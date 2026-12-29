@@ -107,9 +107,7 @@ export default function HistoryView({
             ← Kembali
           </button>
           <div style={{ fontWeight: 800, fontSize: 16 }}>Rincian Transaksi</div>
-          <button type="button" className="lg-link-btn" onClick={handleCopyId}>
-            Salin Ref
-          </button>
+          <span style={{ width: 78 }} aria-hidden="true" />
         </div>
 
         <section className="vp-receipt-card">

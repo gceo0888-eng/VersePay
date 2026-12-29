@@ -110,6 +110,7 @@ body.vp-hide-nav .lg-nav-wrap {
   }
 }
 
+/* Transisi tab ringan (GPU-only) */
 .lg-view-enter {
   display: flex;
   flex-direction: column;
@@ -183,6 +184,7 @@ body.vp-hide-nav .lg-nav-wrap {
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.14s var(--lg-ease-spring), background 0.16s ease;
 }
 
 .lg-quick-btn:active {
@@ -226,6 +228,11 @@ body.vp-hide-nav .lg-nav-wrap {
   font-weight: 600;
   color: var(--lg-text);
   cursor: pointer;
+  transition: transform 0.14s var(--lg-ease-spring);
+}
+
+.lg-service-item:active {
+  transform: scale(0.95);
 }
 
 .lg-service-icon {
@@ -441,11 +448,20 @@ body.vp-hide-nav .lg-nav-wrap {
   border-radius: 999px;
   border: 2px solid rgba(15, 23, 42, 0.22);
   background: transparent;
+  transition: transform 0.18s var(--lg-ease-spring), background 0.15s ease, border-color 0.15s ease;
 }
 
 .lg-pin-dot.is-filled {
   background: var(--lg-blue);
   border-color: var(--lg-blue);
+}
+
+.lg-pin-dot.is-bounce {
+  transform: scale(1.26) translateY(-3px);
+}
+
+.lg-pin-dots.is-error {
+  animation: lgShake 0.36s var(--lg-ease-spring);
 }
 
 .lg-pin-dots.is-error .lg-pin-dot {
@@ -473,6 +489,41 @@ body.vp-hide-nav .lg-nav-wrap {
 
 .lg-pin-feedback.is-success {
   color: #059669;
+}
+
+.lg-bio-scanner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.lg-bio-ring {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  background: rgba(0, 102, 227, 0.12);
+  color: var(--lg-blue);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.lg-bio-laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  animation: lgLaserScan 1s ease-in-out infinite;
+}
+
+.lg-bio-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lg-blue);
 }
 
 .lg-keypad {
@@ -506,6 +557,11 @@ body.vp-hide-nav .lg-nav-wrap {
   background: #e2e8f0;
 }
 
+.lg-key-bio {
+  background: rgba(0, 102, 227, 0.12);
+  color: var(--lg-blue);
+}
+
 .lg-key-action {
   font-size: 17px;
   color: var(--lg-muted);
@@ -527,6 +583,19 @@ body.vp-hide-nav .lg-nav-wrap {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
+}
+
+@keyframes lgShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes lgLaserScan {
+  0%, 100% { top: 12px; }
+  50% { top: 62px; }
 }
 
 @keyframes lgBackdropFadeIn {
@@ -1055,6 +1124,37 @@ body.vp-hide-nav .lg-nav-wrap {
   color: var(--lg-blue);
 }
 
+/* Override portal sheet ProfileView agar full-screen blur & centered */
+.vp-profile-backdrop.lg-sheet-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  z-index: 999 !important;
+  background: rgba(9, 16, 32, 0.56) !important;
+  backdrop-filter: blur(18px) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.25) !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: calc(16px + var(--lg-safe-top)) 16px calc(16px + var(--lg-safe-bottom)) !important;
+}
+
+.vp-profile-sheet.lg-sheet {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 420px !important;
+  margin: 0 auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lg-view-enter,
   .lg-auth-step-enter,
@@ -1062,7 +1162,10 @@ body.vp-hide-nav .lg-nav-wrap {
   .lg-sheet-backdrop,
   .lg-modal-backdrop,
   .lg-sheet,
-  .lg-pill-thumb {
+  .lg-pill-thumb,
+  .lg-pin-dot,
+  .lg-pin-dots.is-error,
+  .lg-bio-laser {
     animation: none;
     transition: none;
   }

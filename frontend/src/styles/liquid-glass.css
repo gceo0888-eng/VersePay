@@ -729,7 +729,312 @@
   border: 2px solid rgba(255, 255, 255, 0.72);
 }
 
-/* Auth Login / Register ala DANA & GoPay */
+/* Auth DANA-inspired flow */
+.lg-dana-auth {
+  min-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: linear-gradient(180deg, #0078e8 0%, #0095ff 42%, #eef5fc 100%);
+  border-radius: 30px;
+  padding: 18px 16px 24px;
+  color: #ffffff;
+}
+
+.lg-dana-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lg-dana-back {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.lg-dana-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.lg-dana-brand-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--lg-blue);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.lg-dana-greeting {
+  text-align: center;
+  padding: 4px 6px;
+}
+
+.lg-dana-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.lg-dana-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+.lg-dana-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.lg-dana-mode-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px;
+  font-size: 13px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.85);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.22s ease, color 0.22s ease;
+}
+
+.lg-dana-mode-btn.is-active {
+  background: #ffffff;
+  color: var(--lg-blue);
+}
+
+.lg-auth-step-enter {
+  animation: lgAuthSlideIn 0.34s var(--lg-ease-spring) both;
+}
+
+@keyframes lgAuthSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(22px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.lg-dana-card {
+  background: rgba(255, 255, 255, 0.97);
+  color: var(--lg-text);
+  border-radius: 24px;
+  padding: 20px 16px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lg-dana-card-title {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.lg-dana-card-sub {
+  font-size: 12.5px;
+  color: var(--lg-muted);
+}
+
+.lg-dana-field-labels {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lg-muted);
+}
+
+.lg-dana-phone-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+}
+
+.lg-dana-country {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--lg-border);
+  background: #f8fafc;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.lg-flag-id {
+  width: 20px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #dc2626 50%, #ffffff 50%);
+  border: 1px solid rgba(15, 23, 42, 0.15);
+}
+
+.lg-dana-phone-input {
+  width: 100%;
+  border-radius: 14px;
+  border: 1.5px solid var(--lg-blue);
+  background: #ffffff;
+  color: var(--lg-text);
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+}
+
+.lg-dana-helper-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--lg-muted);
+}
+
+.lg-dana-helper-btn {
+  border: 0;
+  background: #eef5fc;
+  color: var(--lg-blue);
+  font-weight: 700;
+  font-size: 11.5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lg-dana-terms {
+  margin: 2px 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lg-muted);
+  text-align: center;
+}
+
+.lg-dana-submit {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #cbd5e1;
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.16s var(--lg-ease-spring), background 0.2s ease;
+}
+
+.lg-dana-submit.is-ready {
+  background: var(--lg-blue);
+}
+
+.lg-dana-submit:active {
+  transform: scale(0.97);
+}
+
+.lg-otp-boxes,
+.lg-pin-boxes {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.lg-otp-boxes {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.lg-pin-boxes {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.lg-otp-box,
+.lg-pin-box {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
+  border: 1.5px solid var(--lg-border);
+  background: #f8fafc;
+  color: var(--lg-text);
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  outline: none;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s var(--lg-ease-spring);
+}
+
+.lg-otp-box:focus,
+.lg-pin-box:focus {
+  border-color: var(--lg-blue);
+  background: #ffffff;
+  transform: translateY(-2px);
+}
+
+.lg-dana-otp-actions,
+.lg-dana-pin-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.lg-dana-link {
+  border: 0;
+  background: transparent;
+  color: var(--lg-blue);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lg-dana-pill-btn {
+  border: 1.5px solid var(--lg-blue);
+  background: transparent;
+  color: var(--lg-blue);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lg-dana-info {
+  font-size: 12px;
+  color: var(--lg-blue);
+  font-weight: 600;
+}
+
+.lg-dana-error {
+  font-size: 12px;
+  color: #dc2626;
+  font-weight: 700;
+}
+
+/* Auth & UI utilities */
 .lg-auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -849,6 +1154,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lg-view-enter,
+  .lg-auth-step-enter,
   .lg-sheet-backdrop,
   .lg-sheet,
   .lg-pill-thumb,

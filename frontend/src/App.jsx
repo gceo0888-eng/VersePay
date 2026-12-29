@@ -8,7 +8,6 @@ import HistoryView from './components/HistoryView';
 import TopUpModal from './components/TopUpModal';
 import TransferModal from './components/TransferModal';
 import ConfirmTxModal from './components/ConfirmTxModal';
-import RollingBalanceCounter from './components/RollingBalanceCounter';
 import SecurityPinModal from './components/SecurityPinModal';
 import ReceiptModal from './components/ReceiptModal';
 import LandingAuthView from './components/LandingAuthView';
@@ -93,7 +92,6 @@ export default function App() {
     };
   }, []);
 
-  // Deteksi dialog/sheet internal (mis. Logout, Ubah PIN, KYC di ProfileView)
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
 
@@ -441,7 +439,7 @@ export default function App() {
             </div>
 
             <section className="lg-balance-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, opacity: 0.88 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, opacity: 0.9 }}>
                 <span>Saldo • {wallet.walletId}</span>
                 <button
                   type="button"
@@ -451,20 +449,17 @@ export default function App() {
                     color: '#fff',
                     border: '1px solid rgba(255,255,255,0.28)',
                     borderRadius: 999,
-                    padding: '3px 10px',
+                    padding: '4px 11px',
                     fontSize: 11,
+                    fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
                   {showBalance ? 'Sembunyikan' : 'Tampilkan'}
                 </button>
               </div>
-              <div style={{ fontSize: 30, fontWeight: 800, marginTop: 8 }}>
-                <RollingBalanceCounter
-                  value={wallet.balance}
-                  visible={showBalance}
-                  hiddenText="Rp •••••••"
-                />
+              <div className="lg-balance-amount">
+                {showBalance ? formatIDR(wallet.balance) : 'Rp •••••••'}
               </div>
 
               <div className="lg-balance-actions">

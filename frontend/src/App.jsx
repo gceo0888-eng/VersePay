@@ -361,11 +361,12 @@ export default function App() {
     showToast(val > 0 ? `QRIS dinamis ${formatIDR(val)} diperbarui` : 'QRIS statis diperbarui');
   }
 
-  function handleScanPay(payload) {
+  function handleScanPay(payload, amount = 15000) {
+    const numericAmount = Number(amount || 15000);
     handleRequestSecurity({
       recipient: payload,
-      amount: 15000,
-      baseAmount: 15000,
+      amount: numericAmount,
+      baseAmount: numericAmount,
       adminFee: 0,
       note: 'Pembayaran QRIS',
       source: 'qris',

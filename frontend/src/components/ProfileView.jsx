@@ -25,6 +25,92 @@ function ChevronRight() {
   );
 }
 
+function ProfileIcon({ kind }) {
+  const props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    width: 18,
+    height: 18,
+    'aria-hidden': 'true',
+  };
+
+  switch (kind) {
+    case 'account':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+      );
+    case 'star':
+      return (
+        <svg {...props}>
+          <path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9l6.6-.9L12 3z" />
+        </svg>
+      );
+    case 'referral':
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg {...props}>
+          <rect x="3" y="11" width="18" height="10" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      );
+    case 'biometric':
+      return (
+        <svg {...props}>
+          <path d="M12 11v2" />
+          <path d="M8.5 14.5a5 5 0 0 1 7 0" />
+          <path d="M5.5 11.5a9 9 0 0 1 13 0" />
+          <path d="M12 19v-2" />
+        </svg>
+      );
+    case 'bell':
+      return (
+        <svg {...props}>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+    case 'globe':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg {...props}>
+          <path d="M12 3l7 3v6c0 5-3.2 8.4-7 9.8-3.8-1.4-7-4.8-7-9.8V6l7-3z" />
+        </svg>
+      );
+    case 'logout':
+      return (
+        <svg {...props}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="M16 17l5-5-5-5" />
+          <path d="M21 12H9" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 function ToggleSwitch({ checked, label, onChange }) {
   return (
     <button
@@ -98,7 +184,7 @@ export default function ProfileView({
   onLogout,
   onNotice,
 }) {
-  const [subPage, setSubPage] = useState('main'); // 'main' | 'info'
+  const [subPage, setSubPage] = useState('main');
   const [activeModal, setActiveModal] = useState(null);
 
   const normalizedPhone = normalizePhone(wallet?.phone);
@@ -306,7 +392,7 @@ export default function ProfileView({
         <div className="vp-ref-balance-card">
           <div>
             <div className="vp-ref-balance-label">Saldo Anda</div>
-            <div className="vp-ref-balance-value">
+            <div className="vp-ref-balance-value whitespace-nowrap">
               {formatIDR(Number(wallet?.balance || 0))}
             </div>
           </div>
@@ -320,14 +406,16 @@ export default function ProfileView({
         </div>
       </section>
 
-      <div className="vp-section-label">General</div>
+      <div className="vp-section-label">Umum</div>
       <section className="lg-inset-list">
         <button type="button" className="lg-row vp-ref-row" onClick={() => setSubPage('info')}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">ID</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="account" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Detail Akun</div>
-              <div className="vp-ref-row-sub">Informasi detail akun kamu</div>
+              <div className="vp-ref-row-sub">Informasi detail akun Anda</div>
             </span>
           </span>
           <ChevronRight />
@@ -335,10 +423,12 @@ export default function ProfileView({
 
         <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('favorites')}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">★</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="star" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Daftar Favorit</div>
-              <div className="vp-ref-row-sub">Nomor &amp; layanan yang sering dipakai</div>
+              <div className="vp-ref-row-sub">Nomor dan layanan yang sering dipakai</div>
             </span>
           </span>
           <ChevronRight />
@@ -346,10 +436,12 @@ export default function ProfileView({
 
         <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('referral')}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">RF</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="referral" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Program Referral</div>
-              <div className="vp-ref-row-sub">Ajak teman pakai VersePay</div>
+              <div className="vp-ref-row-sub">Ajak teman memakai VersePay</div>
             </span>
           </span>
           <ChevronRight />
@@ -360,7 +452,9 @@ export default function ProfileView({
       <section className="lg-inset-list">
         <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('pin')}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">PIN</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="pin" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Ganti PIN</div>
               <div className="vp-ref-row-sub">Menu ganti PIN transaksi Anda</div>
@@ -371,7 +465,9 @@ export default function ProfileView({
 
         <div className="lg-row vp-ref-row vp-row--static">
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">BIO</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="biometric" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Kunci Biometrik</div>
               <div className="vp-ref-row-sub">Verifikasi cepat saat transaksi</div>
@@ -389,10 +485,12 @@ export default function ProfileView({
 
         <div className="lg-row vp-ref-row vp-row--static">
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">NTF</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="bell" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Notifikasi Transaksi</div>
-              <div className="vp-ref-row-sub">Info mutasi masuk &amp; keluar</div>
+              <div className="vp-ref-row-sub">Info mutasi masuk dan keluar</div>
             </span>
           </span>
           <ToggleSwitch
@@ -411,7 +509,9 @@ export default function ProfileView({
           onClick={() => onChangeLanguage?.(language === 'id' ? 'en' : 'id')}
         >
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">IDN</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="globe" />
+            </span>
             <span>
               <div className="vp-ref-row-title">Bahasa</div>
               <div className="vp-ref-row-sub">
@@ -427,10 +527,14 @@ export default function ProfileView({
       <section className="lg-inset-list">
         <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('privacy')}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon">PV</span>
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="shield" />
+            </span>
             <span>
-              <div className="vp-ref-row-title">Privacy Policy</div>
-              <div className="vp-ref-row-sub">Kebijakan privasi &amp; batas saldo {formatIDR(MAX_WALLET_BALANCE)}</div>
+              <div className="vp-ref-row-title">Kebijakan Privasi</div>
+              <div className="vp-ref-row-sub">
+                Aturan privasi &amp; batas saldo {formatIDR(MAX_WALLET_BALANCE)}
+              </div>
             </span>
           </span>
           <ChevronRight />
@@ -441,9 +545,11 @@ export default function ProfileView({
       <section className="lg-inset-list">
         <button type="button" className="lg-row vp-ref-row" onClick={() => onLogout?.()}>
           <span className="vp-ref-row-left">
-            <span className="vp-ref-icon vp-ref-icon--danger">OUT</span>
+            <span className="vp-ref-icon vp-ref-icon--danger">
+              <ProfileIcon kind="logout" />
+            </span>
             <span>
-              <div className="vp-ref-row-title vp-logout-text">Logout Akun</div>
+              <div className="vp-ref-row-title vp-logout-text">Keluar Akun</div>
               <div className="vp-ref-row-sub">Keluar dari akun Anda</div>
             </span>
           </span>
@@ -454,10 +560,6 @@ export default function ProfileView({
       <footer className="vp-legal-footer">
         <button type="button" className="vp-legal-link" onClick={() => setActiveModal('terms')}>
           Syarat &amp; Ketentuan
-        </button>
-        <span aria-hidden="true">•</span>
-        <button type="button" className="vp-legal-link" onClick={() => setActiveModal('privacy')}>
-          Kebijakan Privasi
         </button>
       </footer>
 
@@ -541,8 +643,8 @@ export default function ProfileView({
 
       <ProfileModal
         open={activeModal === 'privacy'}
-        title="Privacy Policy"
-        subtitle="Kebijakan privasi VersePay"
+        title="Kebijakan Privasi"
+        subtitle="Perlindungan data & batas akun VersePay"
         onClose={() => setActiveModal(null)}
       >
         <div className="vp-help-copy">

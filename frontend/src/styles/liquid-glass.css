@@ -65,6 +65,45 @@ body,
   gap: 0;
 }
 
+/* Floating Toast / Snackbar (non-shifting) */
+.lg-toast-wrap {
+  position: fixed;
+  top: calc(12px + var(--lg-safe-top));
+  left: 16px;
+  right: 16px;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lg-toast {
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.24);
+  cursor: pointer;
+  animation: lgToastIn 0.26s var(--lg-ease-spring) both;
+}
+
+@keyframes lgToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .lg-view-enter {
   display: flex;
   flex-direction: column;
@@ -247,7 +286,6 @@ body,
   border-color: var(--lg-blue);
 }
 
-/* Grid paket pulsa / nominal e-wallet / game & voucher */
 .lg-pack-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -359,7 +397,6 @@ body,
   transform: scale(0.97);
 }
 
-/* Popup / Bottom Sheet */
 .lg-sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -394,7 +431,6 @@ body,
   margin: 0 auto 12px;
 }
 
-/* PIN & Biometric Sheet */
 .lg-security-head {
   display: flex;
   justify-content: space-between;
@@ -616,7 +652,6 @@ body,
   }
 }
 
-/* iOS Grouped Inset */
 .lg-group-label {
   font-size: 11.5px;
   font-weight: 700;
@@ -653,7 +688,6 @@ body,
   border-bottom: 0;
 }
 
-/* History full-screen detail */
 .lg-detail-topbar {
   display: flex;
   align-items: center;
@@ -672,7 +706,6 @@ body,
   cursor: pointer;
 }
 
-/* QRIS inline switcher, SVG frame & live camera viewport */
 .lg-qris-inline-wrap {
   display: flex;
   justify-content: center;
@@ -758,7 +791,6 @@ body,
   border: 2px solid rgba(255, 255, 255, 0.72);
 }
 
-/* Auth DANA-inspired edge-to-edge flow */
 .lg-dana-auth {
   min-height: 100dvh;
   width: 100%;
@@ -1076,7 +1108,6 @@ body,
   font-weight: 700;
 }
 
-/* Auth & UI utilities */
 .lg-auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1125,7 +1156,6 @@ body,
   border-color: rgba(0, 102, 214, 0.25);
 }
 
-/* Floating Pill Bottom Nav */
 .lg-nav-wrap {
   position: fixed;
   left: 16px;
@@ -1197,6 +1227,7 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .lg-view-enter,
   .lg-auth-step-enter,
+  .lg-toast,
   .lg-sheet-backdrop,
   .lg-sheet,
   .lg-pill-thumb,

@@ -41,6 +41,7 @@ export default function TransferModal({ open, onClose, onRequestSecurity }) {
       return;
     }
     setErrorMsg('');
+    onClose?.();
     onRequestSecurity?.({
       recipient: cleanRecipient,
       amount: numericAmount,
@@ -53,7 +54,7 @@ export default function TransferModal({ open, onClose, onRequestSecurity }) {
 
   return createPortal(
     <div
-      className="lg-sheet-backdrop vp-profile-backdrop"
+      className="lg-sheet-backdrop vp-modal-center-backdrop"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
@@ -61,14 +62,14 @@ export default function TransferModal({ open, onClose, onRequestSecurity }) {
       }}
     >
       <form
-        className="lg-sheet vp-profile-sheet"
+        className="lg-sheet vp-modal-center-sheet"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       >
         <div className="lg-sheet-handle" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontSize: 18, fontWeight: 800 }}>Transfer Saldo</div>
+        <div className="vp-modal-head">
+          <div className="vp-modal-title">Transfer Saldo</div>
           <button type="button" className="lg-link-btn" onClick={onClose}>
             Tutup
           </button>

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
 import { formatIDR } from '../utils/versePayFormat';
 
@@ -21,29 +21,30 @@ export default function ReceiptModal({
   onRepeat,
   onNotice,
 }) {
-  useEffect(() => {
-    if (!receipt || typeof document === 'undefined') return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [receipt]);
-
   if (!receipt || typeof document === 'undefined') return null;
 
   const absAmount = Math.abs(Number(receipt.amount || 0));
-  const fee = Number(receipt.adminFee || 0);
-  const refCode = receipt.id || 'VP-000000';
+  const adminFee = Number(receipt.adminFee || 0);
+  const methodLabel =
+    receipt.authMethod === 'qris' ? 'QRIS' : 'Transfer';
+
+  async function handleCopyRef() {
+    try {
+      await navigator.clipboard?.writeText(receipt.id);
+      onNotice?.(`Ref ${receipt.id} disalin`);
+    } catch {
+      onNotice?.(`Ref: ${receipt.id}`);
+    }
+  }
 
   async function handleShare() {
     const text = [
       'VersePay • Transaksi Berhasil',
-      `Layanan: ${receipt.note || 'Transfer Saldo'}`,
-      `Tujuan: ${receipt.recipient || '-'}`,
       `Nominal: ${formatIDR(absAmount)}`,
-      'Metode: Transfer',
-      `Ref: ${refCode}`,
+      `Layanan: ${receipt.note || 'Transfer Saldo'}`,
+      `Tujuan: ${receipt.recipient || 'VersePay'}`,
+      `Metode: ${methodLabel}`,
+      `Ref: ${receipt.id}`,
     ].join('\n');
 
     if (typeof navigator !== 'undefined' && navigator.share) {
@@ -59,15 +60,6 @@ export default function ReceiptModal({
       onNotice?.('Struk disalin');
     } catch {
       onNotice?.('Struk siap dibagikan');
-    }
-  }
-
-  async function handleCopyRef() {
-    try {
-      await navigator.clipboard?.writeText(refCode);
-      onNotice?.(`Ref ${refCode} disalin`);
-    } catch {
-      onNotice?.(`Ref: ${refCode}`);
     }
   }
 
@@ -89,11 +81,19 @@ export default function ReceiptModal({
 
         <div style={{ textAlign: 'center' }}>
           <span className="lg-receipt-badge">TRANSAKSI BERHASIL</span>
-          <div className="lg-security-amount" style={{ marginTop: 10 }}>
+          <div
+            style={{
+              fontSize: 30,
+              fontWeight: 900,
+              color: 'var(--lg-blue)',
+              marginTop: 10,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
             {formatIDR(absAmount)}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--lg-muted)' }}>
-            Ref: {refCode} • {formatDateID(receipt.createdAt)}
+          <div style={{ fontSize: 12.5, color: 'var(--lg-muted)', marginTop: 4 }}>
+            Ref: {receipt.id} • {formatDateID(receipt.createdAt)}
           </div>
         </div>
 
@@ -104,15 +104,15 @@ export default function ReceiptModal({
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Tujuan</span>
-            <strong style={{ textAlign: 'right' }}>{receipt.recipient || '-'}</strong>
+            <strong style={{ textAlign: 'right' }}>{receipt.recipient || 'VersePay'}</strong>
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
-            <strong>{formatIDR(fee)}</strong>
+            <strong>{formatIDR(adminFee)}</strong>
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Metode</span>
-            <strong>Transfer</strong>
+            <strong>{methodLabel}</strong>
           </div>
         </div>
 
@@ -140,13 +140,14 @@ export default function ReceiptModal({
             type="button"
             className="lg-btn-primary"
             onClick={() => {
+              const target = receipt;
               onClose?.();
               onRepeat?.({
-                recipient: receipt.recipient,
+                recipient: target.recipient,
                 amount: absAmount,
-                baseAmount: Math.max(0, absAmount - fee),
-                adminFee: fee,
-                note: receipt.note || 'Transfer Saldo',
+                baseAmount: Math.max(0, absAmount - adminFee),
+                adminFee,
+                note: target.note || 'Transfer Saldo',
                 source: 'transfer',
               });
             }}
@@ -155,7 +156,7 @@ export default function ReceiptModal({
           </button>
         </div>
 
-        <button type="button" className="lg-btn-primary" style={{ width: '100%' }} onClick={onClose}>
+        <button type="button" className="lg-btn-primary" onClick={onClose}>
           Selesai
         </button>
       </div>

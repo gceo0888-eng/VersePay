@@ -1,13 +1,93 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatIDR } from '../utils/versePayFormat';
 import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
+
+const PERMANENT_ACCOUNT_ID = 'VP-8820-9012';
+const LOCK_STORAGE_KEY = 'versepay_kyc_lock_v1';
 
 function normalizePhone(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   if (!digits) return '+6281234567891';
   if (digits.startsWith('0')) return `+62${digits.slice(1)}`;
   return `+${digits}`;
+}
+
+function readPersistedLock(phoneKey) {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LOCK_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.[phoneKey] || null;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedLock(phoneKey, payload) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(LOCK_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[phoneKey] = payload;
+    window.localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(parsed));
+  } catch {
+    // Abaikan jika storage penuh atau diblokir
+  }
+}
+
+function buildQrMatrix(payload) {
+  const size = 21;
+  let hash = 2166136261;
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  const cells = [];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const inFinder =
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= size - 7) ||
+        (r >= size - 7 && c < 7);
+      let dark = false;
+      if (inFinder) {
+        const lr = r >= size - 7 ? r - (size - 7) : r;
+        const lc = c >= size - 7 ? c - (size - 7) : c;
+        dark =
+          lr === 0 ||
+          lr === 6 ||
+          lc === 0 ||
+          lc === 6 ||
+          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else {
+        const mix = (hash ^ (r * 37 + c * 17) ^ ((r * c) % 13)) >>> 0;
+        dark = mix % 3 === 0;
+      }
+      cells.push(dark);
+    }
+  }
+  return { size, cells };
+}
+
+function LockIcon() {
+  return (
+    <svg
+      className="vp-lock-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
 }
 
 function ChevronRight() {
@@ -44,6 +124,16 @@ function ProfileIcon({ kind }) {
         <svg {...props}>
           <circle cx="12" cy="8" r="4" />
           <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+      );
+    case 'qr':
+      return (
+        <svg {...props}>
+          <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+          <rect x="7" y="7" width="4" height="4" rx="0.8" />
+          <rect x="13" y="7" width="4" height="4" rx="0.8" />
+          <rect x="7" y="13" width="4" height="4" rx="0.8" />
+          <path d="M14 14h3v3h-3z" />
         </svg>
       );
     case 'star':
@@ -188,11 +278,21 @@ export default function ProfileView({
   const [activeModal, setActiveModal] = useState(null);
 
   const normalizedPhone = normalizePhone(wallet?.phone);
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [ownerDraft, setOwnerDraft] = useState(wallet?.owner || 'Pengguna 7891');
-  const [phoneDraft, setPhoneDraft] = useState(normalizedPhone);
-  const [birthDate, setBirthDate] = useState('');
-  const [gender, setGender] = useState('Laki-laki');
+  const accountId = wallet?.walletId || PERMANENT_ACCOUNT_ID;
+  const savedName = wallet?.owner || 'Pengguna 7891';
+
+  const persistedLock = useMemo(
+    () => readPersistedLock(normalizedPhone),
+    [normalizedPhone]
+  );
+
+  const [avatarUrl, setAvatarUrl] = useState(persistedLock?.avatarUrl || '');
+  const [ownerDraft, setOwnerDraft] = useState(savedName);
+  const [birthDate, setBirthDate] = useState(persistedLock?.birthDate || '');
+  const [gender, setGender] = useState(persistedLock?.gender || 'Laki-laki');
+  const [isDemographicsLocked, setIsDemographicsLocked] = useState(
+    Boolean(persistedLock?.birthDate && persistedLock?.locked)
+  );
 
   const [oldPin, setOldPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -205,41 +305,78 @@ export default function ProfileView({
 
   const fileInputRef = useRef(null);
 
+  const permanentQrisPayload = `VERSEPAY|QRIS|${accountId}|${normalizedPhone}`;
+  const qrMatrix = useMemo(() => buildQrMatrix(permanentQrisPayload), [permanentQrisPayload]);
+
   useEffect(() => {
     setOwnerDraft(wallet?.owner || 'Pengguna 7891');
-    setPhoneDraft(normalizePhone(wallet?.phone));
-  }, [wallet?.owner, wallet?.phone]);
+  }, [wallet?.owner]);
+
+  useEffect(() => {
+    const lockData = readPersistedLock(normalizedPhone);
+    if (lockData) {
+      setBirthDate(lockData.birthDate || '');
+      setGender(lockData.gender || 'Laki-laki');
+      setIsDemographicsLocked(Boolean(lockData.birthDate && lockData.locked));
+      if (lockData.avatarUrl) {
+        setAvatarUrl(lockData.avatarUrl);
+      }
+    }
+  }, [normalizedPhone]);
 
   useEffect(() => {
     onSubMenuChange?.(subPage !== 'main');
     return () => onSubMenuChange?.(false);
   }, [subPage, onSubMenuChange]);
 
-  useEffect(() => {
-    return () => {
-      if (avatarUrl && avatarUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(avatarUrl);
-      }
-    };
-  }, [avatarUrl]);
-
   function handlePickAvatar(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (avatarUrl && avatarUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(avatarUrl);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    setAvatarUrl(nextUrl);
-    onNotice?.('Foto profil diperbarui');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      setAvatarUrl(dataUrl);
+      writePersistedLock(normalizedPhone, {
+        birthDate,
+        gender,
+        locked: isDemographicsLocked,
+        avatarUrl: dataUrl,
+      });
+      onUpdateProfile?.({ owner: ownerDraft.trim() || savedName, phone: normalizedPhone, avatarUrl: dataUrl });
+      onNotice?.('Foto profil diperbarui');
+    };
+    reader.readAsDataURL(file);
   }
 
   function handleSaveInfo(e) {
     e.preventDefault();
     const cleanOwner = ownerDraft.trim() || 'Pengguna VersePay';
-    const cleanPhone = normalizePhone(phoneDraft);
-    onUpdateProfile?.({ owner: cleanOwner, phone: cleanPhone });
+    const shouldLockNow = Boolean(birthDate.trim());
+    const nextLocked = isDemographicsLocked || shouldLockNow;
+
+    setIsDemographicsLocked(nextLocked);
+    writePersistedLock(normalizedPhone, {
+      birthDate: birthDate.trim(),
+      gender,
+      locked: nextLocked,
+      avatarUrl,
+    });
+
+    onUpdateProfile?.({
+      owner: cleanOwner,
+      phone: normalizedPhone,
+      birthDate: birthDate.trim(),
+      gender,
+      avatarUrl,
+    });
+
     setSubPage('main');
+    onNotice?.(
+      shouldLockNow && !isDemographicsLocked
+        ? 'Profil disimpan. Tanggal Lahir & Jenis Kelamin kini terkunci permanen.'
+        : 'Nama & profil VersePay tersimpan'
+    );
   }
 
   function handleSavePin(e) {
@@ -277,6 +414,15 @@ export default function ProfileView({
       onNotice?.(`Kode referral ${code} disalin`);
     } catch {
       onNotice?.(`Kode referral: ${code}`);
+    }
+  }
+
+  async function handleCopyAccountId() {
+    try {
+      await navigator.clipboard?.writeText(accountId);
+      onNotice?.(`ID ${accountId} disalin`);
+    } catch {
+      onNotice?.(`ID: ${accountId}`);
     }
   }
 
@@ -321,15 +467,22 @@ export default function ProfileView({
             />
           </div>
 
-          <label className="vp-field-group">
+          <div className="vp-field-group">
             <span>Nomor Telepon Utama</span>
-            <input
-              type="tel"
-              className="lg-input"
-              value={phoneDraft}
-              onChange={(e) => setPhoneDraft(normalizePhone(e.target.value))}
-            />
-          </label>
+            <div className="vp-locked-input-wrap">
+              <input
+                type="tel"
+                readOnly
+                aria-readonly="true"
+                className="lg-input vp-input--locked"
+                value={normalizedPhone}
+              />
+              <LockIcon />
+            </div>
+            <span className="vp-field-hint">
+              Nomor telepon adalah ID utama akun dan tidak dapat diubah di sini.
+            </span>
+          </div>
 
           <label className="vp-field-group">
             <span>Nama Pengguna</span>
@@ -341,27 +494,48 @@ export default function ProfileView({
             />
           </label>
 
-          <label className="vp-field-group">
+          <div className="vp-field-group">
             <span>Tanggal Lahir</span>
-            <input
-              type="date"
-              className="lg-input"
-              value={birthDate}
-              onChange={(e) => setBirthDate(e.target.value)}
-            />
-          </label>
+            <div className="vp-locked-input-wrap">
+              <input
+                type="date"
+                readOnly={isDemographicsLocked}
+                disabled={isDemographicsLocked}
+                aria-readonly={isDemographicsLocked}
+                className={`lg-input ${isDemographicsLocked ? 'vp-input--locked' : ''}`}
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+              />
+              {isDemographicsLocked && <LockIcon />}
+            </div>
+            {isDemographicsLocked && (
+              <span className="vp-field-hint">
+                Tanggal lahir sudah dikunci permanen setelah disimpan.
+              </span>
+            )}
+          </div>
 
-          <label className="vp-field-group">
+          <div className="vp-field-group">
             <span>Jenis Kelamin</span>
-            <select
-              className="lg-input"
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-            >
-              <option value="Laki-laki">Laki-laki</option>
-              <option value="Perempuan">Perempuan</option>
-            </select>
-          </label>
+            <div className="vp-locked-input-wrap">
+              <select
+                disabled={isDemographicsLocked}
+                aria-disabled={isDemographicsLocked}
+                className={`lg-input ${isDemographicsLocked ? 'vp-input--locked' : ''}`}
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+              >
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+              {isDemographicsLocked && <LockIcon />}
+            </div>
+            {isDemographicsLocked && (
+              <span className="vp-field-hint">
+                Jenis kelamin sudah dikunci permanen mengikuti data KYC.
+              </span>
+            )}
+          </div>
 
           <button type="submit" className="lg-btn-primary vp-info-save-btn">
             SIMPAN
@@ -383,7 +557,7 @@ export default function ProfileView({
             )}
           </div>
           <div className="vp-ref-hero-meta">
-            <div className="vp-ref-name">{wallet?.owner || 'Pengguna 7891'}</div>
+            <div className="vp-ref-name">{savedName}</div>
             <div className="vp-ref-phone">Nomor : {normalizedPhone}</div>
             <span className="vp-ref-status">Status Akun : Aktif</span>
           </div>
@@ -416,6 +590,19 @@ export default function ProfileView({
             <span>
               <div className="vp-ref-row-title">Detail Akun</div>
               <div className="vp-ref-row-sub">Informasi detail akun Anda</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('qris')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="qr" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">QRIS Saya</div>
+              <div className="vp-ref-row-sub">QR permanen • {savedName}</div>
             </span>
           </span>
           <ChevronRight />
@@ -562,6 +749,47 @@ export default function ProfileView({
           Syarat &amp; Ketentuan
         </button>
       </footer>
+
+      <ProfileModal
+        open={activeModal === 'qris'}
+        title="QRIS Saya"
+        subtitle="Kode QR permanen berbasis ID & nomor akun"
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="vp-qris-card">
+          <div className="vp-qris-merchant">{savedName}</div>
+          <div className="vp-qris-meta">
+            {accountId} • {normalizedPhone}
+          </div>
+          <div className="lg-qr-frame">
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${qrMatrix.size}, 9px)`,
+                gap: 0,
+                width: qrMatrix.size * 9,
+                height: qrMatrix.size * 9,
+              }}
+            >
+              {qrMatrix.cells.map((dark, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: 9,
+                    height: 9,
+                    background: dark ? '#0b1324' : '#ffffff',
+                  }}
+                />
+              ))}
+            </div>
+            <div className="lg-qr-center-badge">VP</div>
+          </div>
+          <div className="vp-qris-payload">{permanentQrisPayload}</div>
+          <button type="button" className="lg-btn-primary" style={{ width: '100%' }} onClick={handleCopyAccountId}>
+            Salin ID {accountId}
+          </button>
+        </div>
+      </ProfileModal>
 
       <ProfileModal
         open={activeModal === 'favorites'}

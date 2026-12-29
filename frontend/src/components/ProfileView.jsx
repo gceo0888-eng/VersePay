@@ -5,7 +5,6 @@ import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
 
 const PERMANENT_ACCOUNT_ID = 'VP-8820-9012';
 const LOCK_STORAGE_KEY = 'versepay_kyc_lock_v1';
-const HIDE_BALANCE_KEY = 'versepay_hide_balance_v1';
 
 function normalizePhone(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
@@ -35,15 +34,6 @@ function writePersistedLock(phoneKey, payload) {
     window.localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
     // Abaikan jika storage penuh atau diblokir
-  }
-}
-
-function readLocalHideBalance() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
-  } catch {
-    return false;
   }
 }
 
@@ -96,26 +86,6 @@ function LockIcon() {
     >
       <rect x="4" y="11" width="16" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  );
-}
-
-function EyeIcon({ hidden }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width="17"
-      height="17"
-      aria-hidden="true"
-    >
-      <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-      {hidden && <path d="M4 20 20 4" />}
     </svg>
   );
 }
@@ -294,24 +264,17 @@ export default function ProfileView({
   biometricEnabled = true,
   notificationsEnabled = true,
   language = 'id',
-  hideBalance: hideBalanceProp,
-  onToggleHideBalance,
   onUpdateProfile,
   onChangePin,
   onToggleBiometric,
   onToggleNotifications,
   onChangeLanguage,
-  onOpenTopUp,
   onSubMenuChange,
   onLogout,
   onNotice,
 }) {
   const [subPage, setSubPage] = useState('main');
   const [activeModal, setActiveModal] = useState(null);
-  const [localHideBalance, setLocalHideBalance] = useState(readLocalHideBalance);
-
-  const isBalanceHidden =
-    typeof hideBalanceProp === 'boolean' ? hideBalanceProp : localHideBalance;
 
   const normalizedPhone = normalizePhone(wallet?.phone);
   const accountId = wallet?.walletId || PERMANENT_ACCOUNT_ID;
@@ -364,20 +327,6 @@ export default function ProfileView({
     onSubMenuChange?.(subPage !== 'main');
     return () => onSubMenuChange?.(false);
   }, [subPage, onSubMenuChange]);
-
-  function handleToggleBalanceVisibility() {
-    if (typeof onToggleHideBalance === 'function') {
-      onToggleHideBalance();
-      return;
-    }
-    const next = !localHideBalance;
-    setLocalHideBalance(next);
-    try {
-      window.localStorage.setItem(HIDE_BALANCE_KEY, next ? '1' : '0');
-    } catch {
-      // Abaikan jika storage diblokir
-    }
-  }
 
   function handlePickAvatar(e) {
     const file = e.target.files?.[0];
@@ -664,32 +613,6 @@ export default function ProfileView({
             <div className="vp-ref-phone">Nomor : {normalizedPhone}</div>
             <span className="vp-ref-status">Status Akun : Aktif</span>
           </div>
-        </div>
-
-        <div className="vp-ref-balance-card">
-          <div>
-            <div className="vp-ref-balance-label">Saldo Anda</div>
-            <div className="vp-ref-balance-row">
-              <span className="vp-ref-balance-value whitespace-nowrap">
-                {isBalanceHidden ? 'Rp •••••••' : formatIDR(Number(wallet?.balance || 0))}
-              </span>
-              <button
-                type="button"
-                className="vp-eye-btn"
-                aria-label={isBalanceHidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                onClick={handleToggleBalanceVisibility}
-              >
-                <EyeIcon hidden={isBalanceHidden} />
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="vp-ref-topup-btn"
-            onClick={() => onOpenTopUp?.()}
-          >
-            Isi Saldo
-          </button>
         </div>
       </section>
 

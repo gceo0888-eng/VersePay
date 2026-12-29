@@ -1,301 +1,374 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatIDR } from '../utils/versePayFormat';
 
-const PAYMENT_CATEGORIES = [
+const SERVICES = [
   {
-    id: 'ppob',
-    label: 'PPOB',
-    items: [
-      {
-        id: 'pulsa',
-        name: 'Pulsa',
-        desc: 'Isi pulsa prabayar semua operator',
-        fee: 1500,
-        packs: [
-          { label: '5rb', amount: 6000, validity: '5 hari' },
-          { label: '10rb', amount: 11000, validity: '15 hari', tag: 'HEMAT' },
-          { label: '20rb', amount: 20500, validity: '25 hari', tag: 'POPULER' },
-          { label: '50rb', amount: 50000, validity: '45 hari' },
-          { label: '100rb', amount: 99500, validity: '90 hari' },
-        ],
-      },
-      {
-        id: 'pln',
-        name: 'Token PLN',
-        desc: 'Token listrik prabayar instan',
-        fee: 2500,
-        packs: [
-          { label: '20rb', amount: 22500, validity: 'kWh' },
-          { label: '50rb', amount: 52500, validity: 'kWh', tag: 'POPULER' },
-          { label: '100rb', amount: 102500, validity: 'kWh' },
-          { label: '200rb', amount: 202500, validity: 'kWh' },
-        ],
-      },
-      {
-        id: 'data',
-        name: 'Paket Data',
-        desc: 'Kuota internet utama & apps',
-        fee: 1500,
-        packs: [
-          { label: '3GB', amount: 25000, validity: '30 hari' },
-          { label: '10GB', amount: 55000, validity: '30 hari', tag: 'HEMAT' },
-          { label: '25GB', amount: 95000, validity: '30 hari', tag: 'POPULER' },
-        ],
-      },
-      {
-        id: 'internet',
-        name: 'Internet',
-        desc: 'Tagihan ISP & Wi-Fi rumah',
-        fee: 2500,
-        packs: [
-          { label: 'Paket 150rb', amount: 152500, validity: 'Bulanan' },
-          { label: 'Paket 300rb', amount: 302500, validity: 'Bulanan', tag: 'POPULER' },
-        ],
-      },
-      {
-        id: 'pdam',
-        name: 'Air PDAM',
-        desc: 'Tagihan air bersih daerah',
-        fee: 2500,
-        packs: [
-          { label: 'Tagihan 45rb', amount: 47500, validity: 'Periode ini' },
-          { label: 'Tagihan 90rb', amount: 92500, validity: 'Periode ini' },
-        ],
-      },
+    id: 'ppob:pulsa',
+    label: 'Pulsa',
+    subtitle: 'Isi pulsa prabayar semua operator',
+    placeholder: 'Nomor HP pelanggan (contoh: 081234567890)',
+    groupTitle: 'HEMAT POPULER',
+    adminFee: 0,
+    packages: [
+      { id: 'p-5', title: '5rb', meta: '5 hari', amount: 6000 },
+      { id: 'p-10', title: '10rb', meta: '15 hari', amount: 11000 },
+      { id: 'p-20', title: '20rb', meta: '25 hari', amount: 20500 },
+      { id: 'p-50', title: '50rb', meta: '45 hari', amount: 50000 },
+      { id: 'p-100', title: '100rb', meta: '90 hari', amount: 99500 },
     ],
   },
   {
-    id: 'ewallet',
-    label: 'E-Wallet',
-    items: [
-      {
-        id: 'dana',
-        name: 'DANA',
-        desc: 'Top-up saldo DANA instan',
-        fee: 1000,
-        packs: [
-          { label: '25rb', amount: 26000, validity: 'Instan' },
-          { label: '50rb', amount: 51000, validity: 'Instan', tag: 'POPULER' },
-          { label: '100rb', amount: 101000, validity: 'Instan' },
-        ],
-      },
-      {
-        id: 'gopay',
-        name: 'GoPay',
-        desc: 'Top-up saldo GoPay instan',
-        fee: 1000,
-        packs: [
-          { label: '25rb', amount: 26000, validity: 'Instan' },
-          { label: '50rb', amount: 51000, validity: 'Instan', tag: 'POPULER' },
-          { label: '100rb', amount: 101000, validity: 'Instan' },
-        ],
-      },
+    id: 'ppob:data',
+    label: 'Paket Data',
+    subtitle: 'Kuota internet utama & harian',
+    placeholder: 'Nomor HP pelanggan (contoh: 081234567890)',
+    groupTitle: 'KUOTA FAVORIT',
+    adminFee: 0,
+    packages: [
+      { id: 'd-1', title: '3 GB', meta: '7 hari', amount: 15000 },
+      { id: 'd-2', title: '10 GB', meta: '30 hari', amount: 35000 },
+      { id: 'd-3', title: '25 GB', meta: '30 hari', amount: 65000 },
+      { id: 'd-4', title: '50 GB', meta: '30 hari', amount: 98000 },
     ],
   },
   {
-    id: 'game',
-    label: 'Game & Voucher',
-    items: [
-      {
-        id: 'ff',
-        name: 'Free Fire',
-        desc: 'Diamond Free Fire langsung masuk',
-        fee: 1000,
-        packs: [
-          { label: '70 DM', amount: 11000, validity: 'UID' },
-          { label: '140 DM', amount: 21000, validity: 'UID', tag: 'POPULER' },
-          { label: '355 DM', amount: 51000, validity: 'UID' },
-        ],
-      },
-      {
-        id: 'ml',
-        name: 'Mobile Legends',
-        desc: 'Diamonds MLBB via User ID & Zone',
-        fee: 1000,
-        packs: [
-          { label: '86 DM', amount: 22000, validity: 'ID + Zone' },
-          { label: '172 DM', amount: 44000, validity: 'ID + Zone', tag: 'POPULER' },
-        ],
-      },
+    id: 'ppob:pln',
+    label: 'PLN',
+    subtitle: 'Token listrik prabayar',
+    placeholder: 'Nomor meter / ID pelanggan PLN',
+    groupTitle: 'NOMINAL TOKEN',
+    adminFee: 2500,
+    packages: [
+      { id: 'pln-20', title: 'Token 20', meta: 'Prabayar', amount: 20000 },
+      { id: 'pln-50', title: 'Token 50', meta: 'Prabayar', amount: 50000 },
+      { id: 'pln-100', title: 'Token 100', meta: 'Prabayar', amount: 100000 },
+      { id: 'pln-200', title: 'Token 200', meta: 'Prabayar', amount: 200000 },
+    ],
+  },
+  {
+    id: 'ewallet:dana',
+    label: 'DANA',
+    subtitle: 'Top-up saldo DANA instan',
+    placeholder: 'Nomor HP akun DANA',
+    groupTitle: 'PILIHAN NOMINAL',
+    adminFee: 1000,
+    packages: [
+      { id: 'dn-20', title: '20rb', meta: 'E-Wallet', amount: 20000 },
+      { id: 'dn-50', title: '50rb', meta: 'E-Wallet', amount: 50000 },
+      { id: 'dn-100', title: '100rb', meta: 'E-Wallet', amount: 100000 },
+      { id: 'dn-250', title: '250rb', meta: 'E-Wallet', amount: 250000 },
+    ],
+  },
+  {
+    id: 'ewallet:gopay',
+    label: 'GoPay',
+    subtitle: 'Top-up saldo GoPay instan',
+    placeholder: 'Nomor HP akun GoPay',
+    groupTitle: 'PILIHAN NOMINAL',
+    adminFee: 1000,
+    packages: [
+      { id: 'gp-20', title: '20rb', meta: 'E-Wallet', amount: 20000 },
+      { id: 'gp-50', title: '50rb', meta: 'E-Wallet', amount: 50000 },
+      { id: 'gp-100', title: '100rb', meta: 'E-Wallet', amount: 100000 },
+      { id: 'gp-250', title: '250rb', meta: 'E-Wallet', amount: 250000 },
+    ],
+  },
+  {
+    id: 'game:ff',
+    label: 'Free Fire',
+    subtitle: 'Diamond Free Fire langsung masuk',
+    placeholder: 'Player ID / UID Free Fire',
+    groupTitle: 'POPULER',
+    adminFee: 0,
+    packages: [
+      { id: 'ff-70', title: '70 DM', meta: 'UID', amount: 11000 },
+      { id: 'ff-140', title: '140 DM', meta: 'UID', amount: 21000 },
+      { id: 'ff-355', title: '355 DM', meta: 'UID', amount: 51000 },
+      { id: 'ff-720', title: '720 DM', meta: 'UID', amount: 101000 },
+    ],
+  },
+  {
+    id: 'ppob:internet',
+    label: 'Internet',
+    subtitle: 'Tagihan WiFi & broadband rumah',
+    placeholder: 'ID pelanggan internet',
+    groupTitle: 'PAKET BULANAN',
+    adminFee: 2500,
+    packages: [
+      { id: 'net-1', title: 'Basic', meta: '30 hari', amount: 150000 },
+      { id: 'net-2', title: 'Stream', meta: '30 hari', amount: 250000 },
+      { id: 'net-3', title: 'Pro', meta: '30 hari', amount: 350000 },
+    ],
+  },
+  {
+    id: 'ppob:pdam',
+    label: 'Air PDAM',
+    subtitle: 'Pembayaran tagihan air bersih',
+    placeholder: 'Nomor pelanggan PDAM',
+    groupTitle: 'ESTIMASI TAGIHAN',
+    adminFee: 2500,
+    packages: [
+      { id: 'pd-1', title: 'Rumahtangga', meta: 'Bulanan', amount: 45000 },
+      { id: 'pd-2', title: 'Menengah', meta: 'Bulanan', amount: 90000 },
+      { id: 'pd-3', title: 'Besar', meta: 'Bulanan', amount: 165000 },
     ],
   },
 ];
+
+function resolveService(seed) {
+  if (!seed) return SERVICES[0];
+  const exact = SERVICES.find((s) => s.id === seed);
+  if (exact) return exact;
+  if (seed.startsWith('ppob:')) {
+    const sub = seed.replace('ppob:', '');
+    return SERVICES.find((s) => s.id === `ppob:${sub}`) || SERVICES[0];
+  }
+  if (seed.startsWith('ewallet:')) {
+    const sub = seed.replace('ewallet:', '');
+    return SERVICES.find((s) => s.id === `ewallet:${sub}`) || SERVICES[3];
+  }
+  if (seed.startsWith('game:')) {
+    return SERVICES.find((s) => s.id === 'game:ff') || SERVICES[5];
+  }
+  return SERVICES[0];
+}
 
 export default function PaymentsView({
   initialService = null,
   onPayService,
   onSubMenuChange,
 }) {
-  const [activeCat, setActiveCat] = useState('ppob');
-  const [selectedService, setSelectedService] = useState(null);
-  const [targetId, setTargetId] = useState('');
-  const [selectedPackIdx, setSelectedPackIdx] = useState(0);
+  const [selectedServiceId, setSelectedServiceId] = useState(
+    () => resolveService(initialService).id
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [customerId, setCustomerId] = useState('');
+  const [selectedPkgId, setSelectedPkgId] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  useEffect(() => {
-    onSubMenuChange?.(Boolean(selectedService));
-  }, [selectedService, onSubMenuChange]);
-
-  useEffect(() => {
-    return () => {
-      onSubMenuChange?.(false);
-    };
-  }, [onSubMenuChange]);
-
-  useEffect(() => {
-    if (!initialService) return;
-    const [catId, itemId] = String(initialService).split(':');
-    const cat = PAYMENT_CATEGORIES.find((c) => c.id === catId);
-    const item = cat?.items.find((i) => i.id === itemId);
-    if (cat && item) {
-      setActiveCat(cat.id);
-      setSelectedService(item);
-      setSelectedPackIdx(0);
-      setErrorMsg('');
-    }
-  }, [initialService]);
-
-  const currentCategory = useMemo(
-    () => PAYMENT_CATEGORIES.find((c) => c.id === activeCat) || PAYMENT_CATEGORIES[0],
-    [activeCat]
+  const service = useMemo(
+    () => SERVICES.find((s) => s.id === selectedServiceId) || SERVICES[0],
+    [selectedServiceId]
   );
 
-  function handleSelectService(item) {
-    setSelectedService(item);
-    setSelectedPackIdx(0);
+  useEffect(() => {
+    const resolved = resolveService(initialService);
+    setSelectedServiceId(resolved.id);
+    setSelectedPkgId(resolved.packages[0]?.id || '');
     setErrorMsg('');
-  }
+  }, [initialService]);
 
-  function handleBackToMenu() {
-    setSelectedService(null);
+  useEffect(() => {
+    onSubMenuChange?.(pickerOpen);
+  }, [pickerOpen, onSubMenuChange]);
+
+  const activePackage = useMemo(
+    () => service.packages.find((p) => p.id === selectedPkgId) || service.packages[0],
+    [service, selectedPkgId]
+  );
+
+  const totalAmount = Number(activePackage?.amount || 0) + Number(service.adminFee || 0);
+
+  function handleSelectService(nextId) {
+    const nextService = SERVICES.find((s) => s.id === nextId) || SERVICES[0];
+    setSelectedServiceId(nextService.id);
+    setSelectedPkgId(nextService.packages[0]?.id || '');
+    setPickerOpen(false);
     setErrorMsg('');
-    onSubMenuChange?.(false);
   }
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (!selectedService) return;
-    const cleanTarget = targetId.trim();
-    if (!cleanTarget) {
-      setErrorMsg('Masukkan nomor tujuan / ID akun terlebih dahulu.');
+    const cleanId = customerId.trim();
+    if (!cleanId) {
+      setErrorMsg('Masukkan nomor tujuan atau ID pelanggan terlebih dahulu.');
       return;
     }
-    const pack = selectedService.packs[selectedPackIdx] || selectedService.packs[0];
-    const totalAmount = Number(pack?.amount || 0);
-    const adminFee = Number(selectedService.fee || 0);
-    const baseAmount = Math.max(0, totalAmount - adminFee);
-
+    if (!activePackage) {
+      setErrorMsg('Pilih paket terlebih dahulu.');
+      return;
+    }
     setErrorMsg('');
     onPayService?.({
-      recipient: `${selectedService.name} • ${cleanTarget}`,
+      recipient: `${service.label} • ${cleanId}`,
       amount: totalAmount,
-      baseAmount,
-      adminFee,
-      note: `${selectedService.name} (${pack.label})`,
+      baseAmount: Number(activePackage.amount || 0),
+      adminFee: Number(service.adminFee || 0),
+      note: `${service.label} (${activePackage.title})`,
       source: 'payments',
     });
   }
 
-  if (selectedService) {
-    const activePack = selectedService.packs[selectedPackIdx] || selectedService.packs[0];
-
-    return (
-      <div className="lg-view-enter">
-        <div className="lg-detail-topbar">
-          <div>
-            <h1 className="lg-large-title">Payments</h1>
-            <p className="lg-subtitle">Pilih paket, cek tujuan, lalu verifikasi keamanan</p>
-          </div>
-          <button type="button" className="lg-back-pill" onClick={handleBackToMenu}>
-            ‹ Kembali
-          </button>
+  return (
+    <div className="lg-view-enter">
+      <div className="lg-detail-topbar">
+        <div>
+          <h1 className="lg-large-title">Payments</h1>
+          <p className="lg-subtitle">Pilih paket, cek tujuan, lalu verifikasi keamanan</p>
         </div>
+        <button
+          type="button"
+          className="lg-back-pill"
+          onClick={() => setPickerOpen((prev) => !prev)}
+        >
+          {pickerOpen ? 'Tutup Daftar' : 'Ganti Layanan'}
+        </button>
+      </div>
 
-        <form className="lg-surface" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="lg-section-head" style={{ marginBottom: 0 }}>
+      {pickerOpen ? (
+        <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>Pilih Layanan</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {SERVICES.map((item) => {
+              const isCurrent = item.id === service.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectService(item.id)}
+                  style={{
+                    border: isCurrent
+                      ? '1.5px solid var(--lg-blue)'
+                      : '1px solid var(--lg-border)',
+                    background: isCurrent ? 'rgba(0, 102, 227, 0.09)' : '#ffffff',
+                    color: 'var(--lg-text)',
+                    borderRadius: 16,
+                    padding: '12px 12px',
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 3,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <strong style={{ fontSize: 14, color: isCurrent ? 'var(--lg-blue)' : 'var(--lg-text)' }}>
+                    {item.label}
+                  </strong>
+                  <span style={{ fontSize: 11.5, color: 'var(--lg-muted)' }}>{item.subtitle}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="lg-surface"
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 17 }}>{selectedService.name}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--lg-muted)' }}>{selectedService.desc}</div>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{service.label}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--lg-muted)' }}>{service.subtitle}</div>
             </div>
-            <button type="button" className="lg-link-btn" onClick={handleBackToMenu}>
+            <button
+              type="button"
+              className="lg-back-pill"
+              onClick={() => setPickerOpen(true)}
+            >
               Ganti Layanan
             </button>
           </div>
 
           <input
             type="text"
+            inputMode="text"
             className="lg-input"
-            placeholder="Nomor HP / ID pelanggan (contoh: 081234567890)"
-            value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
+            placeholder={service.placeholder}
+            value={customerId}
+            onChange={(e) => {
+              setErrorMsg('');
+              setCustomerId(e.target.value);
+            }}
           />
 
-          <div className="lg-pack-grid">
-            {selectedService.packs.map((pack, idx) => (
-              <button
-                key={pack.label}
-                type="button"
-                className={`lg-pack-card ${idx === selectedPackIdx ? 'is-selected' : ''}`}
-                onClick={() => setSelectedPackIdx(idx)}
-              >
-                {pack.tag && <span className="lg-promo-tag">{pack.tag}</span>}
-                <div style={{ fontWeight: 800, fontSize: 15 }}>{pack.label}</div>
-                <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{pack.validity}</div>
-                <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--lg-blue)', marginTop: 4 }}>
-                  {formatIDR(pack.amount)}
-                </div>
-              </button>
-            ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div
+              style={{
+                fontSize: 11.5,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: 'var(--lg-muted)',
+              }}
+            >
+              {service.groupTitle}
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 10,
+              }}
+            >
+              {service.packages.map((pkg) => {
+                const isSelected = activePackage?.id === pkg.id;
+                return (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSelectedPkgId(pkg.id);
+                    }}
+                    style={{
+                      border: isSelected
+                        ? '1.5px solid var(--lg-blue)'
+                        : '1px solid var(--lg-border)',
+                      background: isSelected ? 'rgba(0, 102, 227, 0.08)' : '#ffffff',
+                      borderRadius: 16,
+                      padding: '12px 12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 4,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <strong style={{ fontSize: 15, color: 'var(--lg-text)' }}>{pkg.title}</strong>
+                      <span style={{ fontSize: 11, color: 'var(--lg-muted)', fontWeight: 700 }}>
+                        {pkg.meta}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: 800,
+                        color: 'var(--lg-blue)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {formatIDR(pkg.amount)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {service.adminFee > 0 && (
+            <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>
+              Biaya admin layanan: <strong>{formatIDR(service.adminFee)}</strong>
+            </div>
+          )}
 
           {errorMsg && <div className="lg-dana-error">{errorMsg}</div>}
 
           <button type="submit" className="lg-btn-primary">
-            Cek &amp; Lanjutkan • {formatIDR(activePack?.amount || 0)}
+            Cek &amp; Lanjutkan • {formatIDR(totalAmount)}
           </button>
         </form>
-      </div>
-    );
-  }
-
-  return (
-    <div className="lg-view-enter">
-      <div>
-        <h1 className="lg-large-title">Payments</h1>
-        <p className="lg-subtitle">Pilih kategori layanan untuk mulai transaksi</p>
-      </div>
-
-      <div className="lg-chip-row" role="tablist" aria-label="Kategori Pembayaran">
-        {PAYMENT_CATEGORIES.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            role="tab"
-            aria-selected={activeCat === cat.id}
-            className={`lg-chip ${activeCat === cat.id ? 'is-active' : ''}`}
-            onClick={() => setActiveCat(cat.id)}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
-
-      <section className="lg-inset-list">
-        {currentCategory.items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="lg-row"
-            onClick={() => handleSelectService(item)}
-          >
-            <div>
-              <div style={{ fontWeight: 700 }}>{item.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{item.desc}</div>
-            </div>
-            <span style={{ color: 'var(--lg-blue)', fontWeight: 700 }}>›</span>
-          </button>
-        ))}
-      </section>
+      )}
     </div>
   );
 }

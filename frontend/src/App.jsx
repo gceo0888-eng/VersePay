@@ -37,6 +37,7 @@ export default function App() {
   const [demoState, setDemoState] = useState(() => loadDemoState());
   const [activeTab, setActiveTab] = useState(() => readTabFromHash());
   const [paymentSeed, setPaymentSeed] = useState(null);
+  const [selectedHistoryTx, setSelectedHistoryTx] = useState(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmTx, setConfirmTx] = useState(null);
@@ -117,6 +118,9 @@ export default function App() {
   function navigateTab(nextTab, { pushHistory = true } = {}) {
     setHistoryDetailOpen(false);
     setPaymentsSubOpen(false);
+    if (nextTab !== 'history') {
+      setSelectedHistoryTx(null);
+    }
     setActiveTab(nextTab);
     if (typeof window !== 'undefined' && pushHistory) {
       const nextHash = `#vp-tab=${nextTab}`;
@@ -152,6 +156,9 @@ export default function App() {
       setHistoryDetailOpen(false);
       setPaymentsSubOpen(false);
       const hashTab = readTabFromHash();
+      if (hashTab !== 'history') {
+        setSelectedHistoryTx(null);
+      }
       setActiveTab(hashTab);
     }
 
@@ -437,8 +444,14 @@ export default function App() {
               setPaymentsSubOpen(true);
               navigateTab('payments');
             }}
-            onOpenHistory={() => navigateTab('history')}
-            onSelectTx={() => navigateTab('history')}
+            onOpenHistory={() => {
+              setSelectedHistoryTx(null);
+              navigateTab('history');
+            }}
+            onSelectTx={(tx) => {
+              setSelectedHistoryTx(tx || null);
+              navigateTab('history');
+            }}
           />
         )}
 
@@ -446,6 +459,8 @@ export default function App() {
           <div key="history" className="lg-view-enter">
             <HistoryView
               transactions={transactions}
+              initialTx={selectedHistoryTx}
+              onClearInitialTx={() => setSelectedHistoryTx(null)}
               onRepeatTransaction={handleRequestSecurity}
               onDetailVisibilityChange={setHistoryDetailOpen}
               onNotice={showToast}
@@ -499,6 +514,7 @@ export default function App() {
               onLogout={() => {
                 setHistoryDetailOpen(false);
                 setPaymentsSubOpen(false);
+                setSelectedHistoryTx(null);
                 setTopUpOpen(false);
                 setTransferOpen(false);
                 setConfirmTx(null);
@@ -549,9 +565,6 @@ export default function App() {
       <ReceiptModal
         receipt={receipt}
         onClose={() => setReceipt(null)}
-        onViewHistory={() => navigateTab('history')}
-        onRepeat={handleRequestSecurity}
-        onNotice={showToast}
       />
 
       {!hideNav && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}

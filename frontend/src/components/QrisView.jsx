@@ -38,15 +38,30 @@ function buildQrMatrix(payload) {
 
 export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
   const [mode, setMode] = useState('show'); // 'show' | 'scan'
-  const [qrAmount, setQrAmount] = useState(String(wallet?.qrAmount || ''));
+  const [qrAmount, setQrAmount] = useState(
+    wallet?.qrAmount && Number(wallet.qrAmount) > 0 ? String(wallet.qrAmount) : ''
+  );
+  const [dynamicAmount, setDynamicAmount] = useState(() => {
+    const raw = Number(wallet?.qrAmount || 0);
+    return raw > 0 ? raw : 0;
+  });
   const [merchantCode, setMerchantCode] = useState('WARUNG-KOPI-VERSEPAY-01');
   const [cameraStatus, setCameraStatus] = useState('Menyiapkan kamera...');
   const videoRef = useRef(null);
 
-  const payload =
-    wallet?.qrPayload ||
-    `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
+  const isDynamic = dynamicAmount > 0;
+  const payload = isDynamic
+    ? `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|DYNAMIC|${dynamicAmount}`
+    : wallet?.qrPayload || `VERSEPAY|${wallet?.walletId || 'VP-8820-9012'}|STATIC`;
   const matrix = buildQrMatrix(payload);
+
+  useEffect(() => {
+    const raw = Number(wallet?.qrAmount || 0);
+    if (raw > 0) {
+      setDynamicAmount(raw);
+      setQrAmount(String(raw));
+    }
+  }, [wallet?.qrAmount]);
 
   useEffect(() => {
     if (mode !== 'scan') return undefined;
@@ -88,6 +103,18 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
       }
     };
   }, [mode]);
+
+  function handleCreateDynamic() {
+    const val = Math.max(0, Number(qrAmount || 0));
+    setDynamicAmount(val);
+    onGenerateQr?.(val);
+  }
+
+  function handleResetStatic() {
+    setDynamicAmount(0);
+    setQrAmount('');
+    onGenerateQr?.(0);
+  }
 
   return (
     <div className="lg-view-enter">
@@ -145,10 +172,25 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
             <div className="lg-qr-center-badge">VP</div>
           </div>
 
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>{wallet?.owner || 'VersePay User'}</div>
-            <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{payload}</div>
-          </div>
+          {isDynamic ? (
+            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontWeight: 900, fontSize: 24, color: 'var(--lg-blue)', fontVariantNumeric: 'tabular-nums' }}>
+                {formatIDR(dynamicAmount)}
+              </div>
+              <button
+                type="button"
+                className="lg-link-btn"
+                onClick={handleResetStatic}
+              >
+                Kembali ke QRIS Statis
+              </button>
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>{wallet?.owner || 'VersePay User'}</div>
+              <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{payload}</div>
+            </div>
+          )}
 
           <div style={{ width: '100%', display: 'flex', gap: 8 }}>
             <input
@@ -162,9 +204,9 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
             <button
               type="button"
               className="lg-btn-primary"
-              onClick={() => onGenerateQr?.(Number(qrAmount || 0))}
+              onClick={handleCreateDynamic}
             >
-              Update
+              Buat
             </button>
           </div>
         </section>

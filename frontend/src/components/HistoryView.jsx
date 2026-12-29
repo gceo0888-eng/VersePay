@@ -17,7 +17,6 @@ export default function HistoryView({
   transactions = [],
   initialTx = null,
   onClearInitialTx,
-  onRepeatTransaction,
   onDetailVisibilityChange,
   onNotice,
 }) {
@@ -170,38 +169,14 @@ export default function HistoryView({
           </div>
 
           <div className="vp-receipt-actions">
-            <button type="button" className="lg-btn-secondary" onClick={handleShareReceipt}>
+            <button type="button" className="lg-btn-primary" onClick={handleShareReceipt}>
               Bagikan Struk
             </button>
-            <button type="button" className="lg-btn-secondary" onClick={handleCopyId}>
+            <button type="button" className="lg-btn-primary" onClick={handleCopyId}>
               Salin Ref
             </button>
-            {!isCredit && (
-              <button
-                type="button"
-                className="lg-btn-primary"
-                onClick={() => {
-                  const target = selectedTx;
-                  closeDetail();
-                  onRepeatTransaction?.({
-                    recipient: target.counterparty,
-                    amount: absAmount,
-                    baseAmount,
-                    adminFee: fee,
-                    note: target.title || 'Transaksi Ulang',
-                    source: target.category || 'history',
-                  });
-                }}
-              >
-                Transaksi Ulang
-              </button>
-            )}
           </div>
         </section>
-
-        <button type="button" className="lg-btn-secondary" onClick={closeDetail}>
-          Lihat Riwayat
-        </button>
       </div>
     );
   }

@@ -331,7 +331,7 @@ body {
   border: 3px solid #ffffff;
 }
 
-/* Simulasi Scan QRIS */
+/* Simulasi Scan QRIS + Kamera */
 .vp-scanner-card {
   display: flex;
   flex-direction: column;
@@ -359,10 +359,14 @@ body {
   background-size: 24px 24px;
 }
 
+.vp-scanner-video,
 .vp-scanner-preview-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.vp-scanner-preview-img {
   opacity: 0.92;
 }
 
@@ -536,6 +540,138 @@ body {
   margin: 0 auto 6px;
 }
 
+/* Animasi Pop-up dari Bawah ke Tengah Layar */
+.vp-modal-center-backdrop {
+  align-items: center !important;
+  padding: 16px !important;
+  animation: vpBackdropFade 0.2s ease-out;
+}
+
+.vp-modal-center-sheet {
+  transform-origin: center bottom;
+  animation: vpSheetRiseCenter 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@keyframes vpBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vpSheetRiseCenter {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vp-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.vp-modal-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--lg-text);
+}
+
+.vp-modal-sub {
+  font-size: 12.5px;
+  color: var(--lg-muted);
+}
+
+.vp-confirm-amount {
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--lg-blue);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-modal-actions-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Keypad PIN Bulat Rapi */
+.vp-pin-sheet {
+  max-width: 380px !important;
+}
+
+.vp-pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.vp-pin-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 2px solid var(--lg-blue);
+  background: transparent;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.vp-pin-dot.is-filled {
+  background: var(--lg-blue);
+  transform: scale(1.08);
+}
+
+.vp-pin-keypad {
+  display: grid !important;
+  grid-template-columns: repeat(3, 68px) !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  margin-top: 6px;
+}
+
+.vp-pin-key {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px !important;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #f8fafc;
+  color: var(--lg-text);
+  font-size: 22px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.vp-pin-key:active {
+  transform: scale(0.93);
+  background: rgba(0, 102, 227, 0.14);
+}
+
+.vp-pin-key--ghost {
+  background: rgba(0, 102, 227, 0.08);
+  color: var(--lg-blue);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vp-pin-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--lg-muted);
+}
+
+/* Toast */
 .lg-toast-wrap {
   position: fixed;
   top: 14px;
@@ -660,6 +796,6 @@ body {
 
 .vp-receipt-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr !important;
   gap: 10px;
 }

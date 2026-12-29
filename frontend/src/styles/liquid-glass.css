@@ -34,10 +34,12 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+html.vp-overlay-open .lg-nav-wrap,
 body.vp-hide-nav .lg-nav-wrap {
   display: none !important;
-  opacity: 0;
-  pointer-events: none;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .lg-app {
@@ -70,13 +72,13 @@ body.vp-hide-nav .lg-nav-wrap {
   gap: 0;
 }
 
-/* Floating Toast (ringan, tanpa blur berat) */
+/* Floating Toast */
 .lg-toast-wrap {
   position: fixed;
   top: calc(14px + var(--lg-safe-top));
   left: 16px;
   right: 16px;
-  z-index: 150;
+  z-index: 250;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -374,14 +376,18 @@ body.vp-hide-nav .lg-nav-wrap {
   cursor: pointer;
 }
 
-/* Pop-up / Bottom Sheet (blur tipis saja) */
-.lg-sheet-backdrop {
+/* Pop-up / Bottom Sheet Full-Screen Blur Backdrop */
+.lg-sheet-backdrop,
+.lg-modal-backdrop {
   position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(9, 16, 32, 0.48);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 200;
+  background: rgba(9, 16, 32, 0.44);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1065,7 +1071,7 @@ body.vp-hide-nav .lg-nav-wrap {
   font-weight: 700;
 }
 
-/* Floating Pill Bottom Nav (tanpa blur berat saat pindah tab) */
+/* Floating Pill Bottom Nav */
 .lg-nav-wrap {
   position: fixed;
   left: 16px;
@@ -1131,6 +1137,7 @@ body.vp-hide-nav .lg-nav-wrap {
   .lg-auth-step-enter,
   .lg-toast,
   .lg-sheet-backdrop,
+  .lg-modal-backdrop,
   .lg-sheet,
   .lg-pill-thumb,
   .lg-pin-dot,

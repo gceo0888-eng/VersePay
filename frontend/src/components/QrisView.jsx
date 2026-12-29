@@ -51,14 +51,72 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
   const [uploadedPayload, setUploadedPayload] = useState('');
   const [scanStatus, setScanStatus] = useState('Siap memindai kode QRIS');
   const [scanning, setScanning] = useState(false);
+  const [cameraActive, setCameraActive] = useState(false);
 
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
   const fileInputRef = useRef(null);
   const scanTimerRef = useRef(null);
 
   const walletId = wallet?.walletId || 'VP-8820-9012';
-  const myQrPayload =
-    wallet?.qrPayload || `VERSEPAY|${walletId}|STATIC`;
+  const myQrPayload = wallet?.qrPayload || `VERSEPAY|${walletId}|STATIC`;
   const qrMatrix = useMemo(() => buildQrMatrix(myQrPayload), [myQrPayload]);
+
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function startCamera() {
+      if (mode !== 'scan' || uploadedPreview) {
+        stopCamera();
+        return;
+      }
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        setScanStatus('Kamera tidak tersedia, gunakan galeri atau simulasi');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraActive(true);
+        setScanStatus('Kamera aktif • arahkan ke kode QRIS');
+      } catch {
+        if (!cancelled) {
+          setCameraActive(false);
+          setScanStatus('Kamera nonaktif • upload QR atau simulasi scan');
+        }
+      }
+    }
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      stopCamera();
+    };
+  }, [mode, uploadedPreview]);
 
   useEffect(() => {
     return () => {
@@ -145,7 +203,17 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
                 className="vp-scanner-preview-img"
               />
             ) : (
-              <div className="vp-scanner-grid-bg" />
+              <>
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  autoPlay
+                  className="vp-scanner-video"
+                  style={{ display: cameraActive ? 'block' : 'none' }}
+                />
+                {!cameraActive && <div className="vp-scanner-grid-bg" />}
+              </>
             )}
 
             <span className="vp-corner vp-corner--tl" />

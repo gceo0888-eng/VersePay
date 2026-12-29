@@ -1,170 +1,129 @@
 import React, { useEffect, useState } from 'react';
-import {
-  buildDestinationPreview,
-  calculateAdminFee,
-  formatIDR,
-  validateTarget,
-} from '../utils/versePayFormat';
+import { createPortal } from 'react-dom';
+import { formatIDR } from '../utils/versePayFormat';
 
 const PRESETS = [10000, 25000, 50000, 100000, 250000, 500000];
 
+function formatDots(digits) {
+  const clean = String(digits || '').replace(/\D/g, '');
+  if (!clean) return '';
+  return Number(clean).toLocaleString('id-ID');
+}
+
 export default function TransferModal({ open, onClose, onRequestSecurity }) {
-  const [phone, setPhone] = useState('');
-  const [amount, setAmount] = useState(25000);
-  const [note, setNote] = useState('Transfer Saldo');
-  const [step, setStep] = useState('form'); // 'form' | 'preview'
-  const [error, setError] = useState('');
-  const [preview, setPreview] = useState(null);
+  const [recipient, setRecipient] = useState('');
+  const [amountDigits, setAmountDigits] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const numericAmount = Number(amountDigits || 0);
 
   useEffect(() => {
-    if (!open) {
-      setStep('form');
-      setError('');
-      setPreview(null);
-    }
+    if (!open || typeof document === 'undefined') return undefined;
+    setErrorMsg('');
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  const numericAmount = Number(amount || 0);
-  const adminFee = calculateAdminFee('transfer', numericAmount);
-  const totalAmount = numericAmount + adminFee;
-
-  function handleCheckDestination(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-    const check = validateTarget('phone', phone);
-    if (!check.ok) {
-      setError(check.error);
+    const cleanRecipient = recipient.trim();
+    if (!cleanRecipient) {
+      setErrorMsg('Masukkan nomor HP tujuan / penerima.');
       return;
     }
-    if (numericAmount < 1000) {
-      setError('Nominal transfer minimal Rp 1.000.');
+    if (numericAmount <= 0) {
+      setErrorMsg('Masukkan nominal transfer yang valid.');
       return;
     }
-    setError('');
-    setPreview({
-      target: check.normalized,
-      ...buildDestinationPreview('phone', check.normalized, 'VersePay'),
-    });
-    setStep('preview');
-  }
 
-  function handleProceedPin() {
-    if (!preview) return;
-    const cleanNote = note.trim() || 'Transfer Saldo';
-    onClose?.();
+    setErrorMsg('');
     onRequestSecurity?.({
-      recipient: `${preview.accountName} (${preview.target})`,
-      amount: totalAmount,
+      recipient: cleanRecipient,
+      amount: numericAmount,
       baseAmount: numericAmount,
-      adminFee,
-      note: cleanNote,
+      adminFee: 0,
+      note: 'Transfer Saldo',
       source: 'transfer',
     });
   }
 
-  return (
-    <div className="lg-sheet-backdrop" onClick={onClose}>
-      <div className="lg-sheet" onClick={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div
+      className="lg-sheet-backdrop vp-profile-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <form
+        className="lg-sheet vp-profile-sheet"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+      >
         <div className="lg-sheet-handle" />
 
-        {step === 'form' ? (
-          <form onSubmit={handleCheckDestination} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>Transfer Saldo</div>
-              <button type="button" className="lg-link-btn" onClick={onClose}>
-                Tutup
-              </button>
-            </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontSize: 18, fontWeight: 800 }}>Transfer Saldo</div>
+          <button type="button" className="lg-link-btn" onClick={onClose}>
+            Tutup
+          </button>
+        </div>
 
-            <input
-              className="lg-input"
-              type="tel"
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (error) setError('');
+        <input
+          type="text"
+          inputMode="tel"
+          className="lg-input"
+          placeholder="Masukkan nomor HP penerima (contoh: 081234567890)"
+          value={recipient}
+          onChange={(e) => {
+            setErrorMsg('');
+            setRecipient(e.target.value);
+          }}
+        />
+
+        <div className="lg-preset-grid">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={`lg-preset-btn ${numericAmount === preset ? 'is-active' : ''}`}
+              onClick={() => {
+                setErrorMsg('');
+                setAmountDigits(String(preset));
               }}
-              placeholder="Masukkan nomor HP penerima (contoh: 081234567890)"
-              required
-            />
-
-            <div className="lg-preset-grid">
-              {PRESETS.map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`lg-preset-btn ${numericAmount === val ? 'is-active' : ''}`}
-                  onClick={() => setAmount(val)}
-                >
-                  {formatIDR(val)}
-                </button>
-              ))}
-            </div>
-
-            <input
-              className="lg-input"
-              type="number"
-              min="1000"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Nominal transfer (IDR)"
-              required
-            />
-
-            <input
-              className="lg-input"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Catatan (opsional)"
-            />
-
-            {error && (
-              <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600 }}>{error}</div>
-            )}
-
-            <button type="submit" className="lg-btn-primary">
-              Cek Penerima
+            >
+              {formatIDR(preset)}
             </button>
-          </form>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>Ringkasan Transfer</div>
-              <button type="button" className="lg-link-btn" onClick={() => setStep('form')}>
-                ‹ Ubah
-              </button>
-            </div>
+          ))}
+        </div>
 
-            <div className="lg-inset-list">
-              <div className="lg-row">
-                <span style={{ color: 'var(--lg-muted)' }}>Penerima</span>
-                <strong>{preview.accountName}</strong>
-              </div>
-              <div className="lg-row">
-                <span style={{ color: 'var(--lg-muted)' }}>Nomor Tujuan</span>
-                <strong>{preview.target}</strong>
-              </div>
-              <div className="lg-row">
-                <span style={{ color: 'var(--lg-muted)' }}>Nominal</span>
-                <strong>{formatIDR(numericAmount)}</strong>
-              </div>
-              <div className="lg-row">
-                <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
-                <strong>Gratis</strong>
-              </div>
-              <div className="lg-row">
-                <span style={{ color: 'var(--lg-muted)' }}>Total Bayar</span>
-                <strong style={{ color: 'var(--lg-blue)' }}>{formatIDR(totalAmount)}</strong>
-              </div>
-            </div>
+        <input
+          type="text"
+          inputMode="numeric"
+          className="lg-input"
+          placeholder="Nominal transfer (contoh: 20.000)"
+          value={formatDots(amountDigits)}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, '');
+            setErrorMsg('');
+            setAmountDigits(digits);
+          }}
+        />
 
-            <button type="button" className="lg-btn-primary" onClick={handleProceedPin}>
-              Lanjut Verifikasi PIN / Biometrik
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+        {errorMsg && <div className="lg-dana-error">{errorMsg}</div>}
+
+        <button type="submit" className="lg-btn-primary">
+          Cek Penerima
+        </button>
+      </form>
+    </div>,
+    document.body
   );
 }

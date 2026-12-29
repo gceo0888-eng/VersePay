@@ -1,254 +1,895 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatIDR } from '../utils/versePayFormat';
+import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
 
-function formatDateID(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Baru saja';
-  return d.toLocaleString('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+const PERMANENT_ACCOUNT_ID = 'VP-8820-9012';
+const LOCK_STORAGE_KEY = 'versepay_kyc_lock_v1';
+
+function normalizePhone(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '+6281234567891';
+  if (digits.startsWith('0')) return `+62${digits.slice(1)}`;
+  return `+${digits}`;
 }
 
-export default function HistoryView({
-  transactions = [],
-  initialTx = null,
-  onClearInitialTx,
-  onDetailVisibilityChange,
-  onNotice,
-}) {
-  const [filter, setFilter] = useState('all');
-  const [selectedTx, setSelectedTx] = useState(initialTx);
+function readPersistedLock(phoneKey) {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LOCK_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.[phoneKey] || null;
+  } catch {
+    return null;
+  }
+}
 
-  useEffect(() => {
-    if (initialTx) {
-      setSelectedTx(initialTx);
-    }
-  }, [initialTx]);
+function writePersistedLock(phoneKey, payload) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(LOCK_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[phoneKey] = payload;
+    window.localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(parsed));
+  } catch {
+    // Abaikan jika storage penuh atau diblokir
+  }
+}
 
-  useEffect(() => {
-    onDetailVisibilityChange?.(Boolean(selectedTx));
-  }, [selectedTx, onDetailVisibilityChange]);
-
-  useEffect(() => {
-    return () => {
-      onDetailVisibilityChange?.(false);
-    };
-  }, [onDetailVisibilityChange]);
-
-  const filtered = useMemo(() => {
-    if (filter === 'in') return transactions.filter((t) => Number(t.amount) >= 0);
-    if (filter === 'out') return transactions.filter((t) => Number(t.amount) < 0);
-    return transactions;
-  }, [transactions, filter]);
-
-  function closeDetail() {
-    setSelectedTx(null);
-    onClearInitialTx?.();
-    onDetailVisibilityChange?.(false);
+function buildQrMatrix(payload) {
+  const size = 21;
+  let hash = 2166136261;
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
 
-  if (selectedTx) {
-    const isCredit = Number(selectedTx.amount) >= 0;
-    const absAmount = Math.abs(Number(selectedTx.amount || 0));
-    const fee = Number(selectedTx.adminFee || 0);
-    const baseAmount = Math.max(0, absAmount - fee);
-    const typeLabel = isCredit ? 'TOP UP / MASUK' : 'PEMBAYARAN / KELUAR';
-    const methodLabel =
-      selectedTx.authMethod === 'qris'
-        ? 'QRIS'
-        : isCredit
-          ? 'QRIS Top-Up'
-          : 'Transfer';
-
-    async function handleCopyId() {
-      try {
-        await navigator.clipboard?.writeText(selectedTx.id);
-        onNotice?.(`Ref ${selectedTx.id} disalin`);
-      } catch {
-        onNotice?.(`Ref: ${selectedTx.id}`);
+  const cells = [];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const inFinder =
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= size - 7) ||
+        (r >= size - 7 && c < 7);
+      let dark = false;
+      if (inFinder) {
+        const lr = r >= size - 7 ? r - (size - 7) : r;
+        const lc = c >= size - 7 ? c - (size - 7) : c;
+        dark =
+          lr === 0 ||
+          lr === 6 ||
+          lc === 0 ||
+          lc === 6 ||
+          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else {
+        const mix = (hash ^ (r * 37 + c * 17) ^ ((r * c) % 13)) >>> 0;
+        dark = mix % 3 === 0;
       }
+      cells.push(dark);
     }
+  }
+  return { size, cells };
+}
 
-    async function handleShareReceipt() {
-      const text = [
-        'VersePay • Rincian Transaksi',
-        'Status: Selesai',
-        `Nominal: ${isCredit ? '+' : '-'}${formatIDR(absAmount)}`,
-        `Layanan: ${selectedTx.title || 'Transaksi'}`,
-        `Tujuan: ${selectedTx.counterparty || selectedTx.recipient || 'VersePay'}`,
-        `Metode: ${methodLabel}`,
-        `Ref: ${selectedTx.id}`,
-      ].join('\n');
+function LockIcon() {
+  return (
+    <svg
+      className="vp-lock-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
 
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({ title: 'Struk VersePay', text });
-          return;
-        } catch {
-          // Fallback ke clipboard
-        }
-      }
-      try {
-        await navigator.clipboard?.writeText(text);
-        onNotice?.('Ringkasan struk disalin');
-      } catch {
-        onNotice?.('Struk siap dibagikan');
-      }
-    }
+function ChevronRight() {
+  return (
+    <svg
+      className="vp-chevron"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      aria-hidden="true"
+    >
+      <path d="M7.5 4.5L13 10l-5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
-    return (
-      <div className="lg-view-enter">
-        <div className="lg-detail-topbar">
-          <button type="button" className="lg-back-pill" onClick={closeDetail}>
-            ← Kembali
+function ProfileIcon({ kind }) {
+  const props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    width: 18,
+    height: 18,
+    'aria-hidden': 'true',
+  };
+
+  switch (kind) {
+    case 'account':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+      );
+    case 'qr':
+      return (
+        <svg {...props}>
+          <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+          <rect x="7" y="7" width="4" height="4" rx="0.8" />
+          <rect x="13" y="7" width="4" height="4" rx="0.8" />
+          <rect x="7" y="13" width="4" height="4" rx="0.8" />
+          <path d="M14 14h3v3h-3z" />
+        </svg>
+      );
+    case 'star':
+      return (
+        <svg {...props}>
+          <path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9l6.6-.9L12 3z" />
+        </svg>
+      );
+    case 'referral':
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg {...props}>
+          <rect x="3" y="11" width="18" height="10" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      );
+    case 'biometric':
+      return (
+        <svg {...props}>
+          <path d="M12 11v2" />
+          <path d="M8.5 14.5a5 5 0 0 1 7 0" />
+          <path d="M5.5 11.5a9 9 0 0 1 13 0" />
+          <path d="M12 19v-2" />
+        </svg>
+      );
+    case 'bell':
+      return (
+        <svg {...props}>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+    case 'globe':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg {...props}>
+          <path d="M12 3l7 3v6c0 5-3.2 8.4-7 9.8-3.8-1.4-7-4.8-7-9.8V6l7-3z" />
+        </svg>
+      );
+    case 'logout':
+      return (
+        <svg {...props}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="M16 17l5-5-5-5" />
+          <path d="M21 12H9" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
+function ToggleSwitch({ checked, label, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={Boolean(checked)}
+      aria-label={label}
+      className={`vp-switch ${checked ? 'is-on' : ''}`}
+      onClick={() => onChange?.(!checked)}
+    >
+      <span className="vp-switch-thumb" />
+    </button>
+  );
+}
+
+function ProfileModal({ open, title, subtitle, onClose, children }) {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="lg-sheet-backdrop vp-modal-center-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div
+        className="lg-sheet vp-modal-center-sheet vp-profile-modal-sheet"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="lg-sheet-handle" />
+        <div className="vp-modal-head">
+          <div>
+            <div className="vp-modal-title">{title}</div>
+            {subtitle && <div className="vp-modal-sub">{subtitle}</div>}
+          </div>
+          <button type="button" className="lg-back-pill" onClick={onClose}>
+            Tutup
           </button>
-          <div style={{ fontWeight: 800, fontSize: 16 }}>Rincian Transaksi</div>
-          <span style={{ width: 78 }} aria-hidden="true" />
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export default function ProfileView({
+  wallet,
+  pin = '123456',
+  biometricEnabled = true,
+  notificationsEnabled = true,
+  language = 'id',
+  onUpdateProfile,
+  onChangePin,
+  onToggleBiometric,
+  onToggleNotifications,
+  onChangeLanguage,
+  onOpenTopUp,
+  onSubMenuChange,
+  onLogout,
+  onNotice,
+}) {
+  const [subPage, setSubPage] = useState('main');
+  const [activeModal, setActiveModal] = useState(null);
+
+  const normalizedPhone = normalizePhone(wallet?.phone);
+  const accountId = wallet?.walletId || PERMANENT_ACCOUNT_ID;
+  const savedName = wallet?.owner || 'Pengguna 7891';
+
+  const persistedLock = useMemo(
+    () => readPersistedLock(normalizedPhone),
+    [normalizedPhone]
+  );
+
+  const [avatarUrl, setAvatarUrl] = useState(persistedLock?.avatarUrl || '');
+  const [ownerDraft, setOwnerDraft] = useState(savedName);
+  const [birthDate, setBirthDate] = useState(persistedLock?.birthDate || '');
+  const [gender, setGender] = useState(persistedLock?.gender || 'Laki-laki');
+  const [isDemographicsLocked, setIsDemographicsLocked] = useState(
+    Boolean(persistedLock?.birthDate && persistedLock?.locked)
+  );
+
+  const [oldPin, setOldPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [favorites, setFavorites] = useState([
+    { id: 'fav-1', name: 'Pulsa & Paket Data', target: '081234567891' },
+    { id: 'fav-2', name: 'Token Listrik PLN', target: '52091184721' },
+    { id: 'fav-3', name: 'Free Fire UID', target: '104928374' },
+  ]);
+  const [favInput, setFavInput] = useState('');
+
+  const fileInputRef = useRef(null);
+
+  const permanentQrisPayload = `VERSEPAY|QRIS|${accountId}|${normalizedPhone}`;
+  const qrMatrix = useMemo(() => buildQrMatrix(permanentQrisPayload), [permanentQrisPayload]);
+
+  useEffect(() => {
+    setOwnerDraft(wallet?.owner || 'Pengguna 7891');
+  }, [wallet?.owner]);
+
+  useEffect(() => {
+    const lockData = readPersistedLock(normalizedPhone);
+    if (lockData) {
+      setBirthDate(lockData.birthDate || '');
+      setGender(lockData.gender || 'Laki-laki');
+      setIsDemographicsLocked(Boolean(lockData.birthDate && lockData.locked));
+      if (lockData.avatarUrl) {
+        setAvatarUrl(lockData.avatarUrl);
+      }
+    }
+  }, [normalizedPhone]);
+
+  useEffect(() => {
+    onSubMenuChange?.(subPage !== 'main');
+    return () => onSubMenuChange?.(false);
+  }, [subPage, onSubMenuChange]);
+
+  function handlePickAvatar(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      setAvatarUrl(dataUrl);
+      writePersistedLock(normalizedPhone, {
+        birthDate,
+        gender,
+        locked: isDemographicsLocked,
+        avatarUrl: dataUrl,
+      });
+      onUpdateProfile?.({ owner: ownerDraft.trim() || savedName, phone: normalizedPhone, avatarUrl: dataUrl });
+      onNotice?.('Foto profil diperbarui');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleSaveInfo(e) {
+    e.preventDefault();
+    const cleanOwner = ownerDraft.trim() || 'Pengguna VersePay';
+    const shouldLockNow = Boolean(birthDate.trim());
+    const nextLocked = isDemographicsLocked || shouldLockNow;
+
+    setIsDemographicsLocked(nextLocked);
+    writePersistedLock(normalizedPhone, {
+      birthDate: birthDate.trim(),
+      gender,
+      locked: nextLocked,
+      avatarUrl,
+    });
+
+    onUpdateProfile?.({
+      owner: cleanOwner,
+      phone: normalizedPhone,
+      birthDate: birthDate.trim(),
+      gender,
+      avatarUrl,
+    });
+
+    setSubPage('main');
+    onNotice?.(
+      shouldLockNow && !isDemographicsLocked
+        ? 'Profil disimpan. Tanggal Lahir & Jenis Kelamin kini terkunci permanen.'
+        : 'Nama & profil VersePay tersimpan'
+    );
+  }
+
+  function handleSavePin(e) {
+    e.preventDefault();
+    if (oldPin !== String(pin)) {
+      onNotice?.('PIN lama tidak sesuai');
+      return;
+    }
+    if (!/^\d{6}$/.test(newPin)) {
+      onNotice?.('PIN baru harus 6 digit angka');
+      return;
+    }
+    onChangePin?.(newPin);
+    setOldPin('');
+    setNewPin('');
+    setActiveModal(null);
+  }
+
+  function handleAddFavorite(e) {
+    e.preventDefault();
+    const clean = favInput.trim();
+    if (!clean) return;
+    setFavorites((prev) => [
+      { id: `fav-${Date.now()}`, name: 'Nomor Favorit', target: clean },
+      ...prev,
+    ]);
+    setFavInput('');
+    onNotice?.('Nomor ditambahkan ke Daftar Favorit');
+  }
+
+  async function handleCopyReferral() {
+    const code = 'VP-REF-7891';
+    try {
+      await navigator.clipboard?.writeText(code);
+      onNotice?.(`Kode referral ${code} disalin`);
+    } catch {
+      onNotice?.(`Kode referral: ${code}`);
+    }
+  }
+
+  async function handleCopyAccountId() {
+    try {
+      await navigator.clipboard?.writeText(accountId);
+      onNotice?.(`ID ${accountId} disalin`);
+    } catch {
+      onNotice?.(`ID: ${accountId}`);
+    }
+  }
+
+  if (subPage === 'info') {
+    return (
+      <div className="lg-view-enter vp-profile-page">
+        <div className="vp-ref-topbar">
+          <button
+            type="button"
+            className="vp-ref-back-btn"
+            aria-label="Kembali"
+            onClick={() => setSubPage('main')}
+          >
+            ←
+          </button>
+          <div className="vp-ref-topbar-title">Informasi Saya</div>
+          <span style={{ width: 32 }} />
         </div>
 
-        <section className="vp-receipt-card">
-          <div className="vp-receipt-banner">
-            <span className="vp-receipt-brand">VERSEPAY</span>
-            <span className="vp-receipt-status-pill">✓ Selesai</span>
-          </div>
-
-          <div className="vp-receipt-hero">
-            <div
-              className="vp-receipt-amount whitespace-nowrap"
-              style={{ color: isCredit ? '#0d9488' : '#0066e3' }}
-            >
-              {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
-            </div>
-            <div className="vp-receipt-title">{selectedTx.title || selectedTx.note || 'Transaksi'}</div>
-            <div className="vp-receipt-sub">
-              {selectedTx.counterparty || selectedTx.recipient || 'VersePay Sandbox'}
-            </div>
-            <span className="vp-receipt-type-chip">{typeLabel}</span>
-          </div>
-
-          <div className="vp-receipt-summary">
-            <div className="vp-receipt-total-row">
-              <span>Total Bayar</span>
-              <strong className="whitespace-nowrap shrink-0">{formatIDR(absAmount)}</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Nominal Dasar</span>
-              <strong className="whitespace-nowrap shrink-0">{formatIDR(baseAmount)}</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Biaya Admin</span>
-              <strong className="whitespace-nowrap shrink-0">
-                {fee === 0 ? 'Gratis' : formatIDR(fee)}
-              </strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Metode Pembayaran</span>
-              <strong>{methodLabel}</strong>
-            </div>
-          </div>
-
-          <div className="vp-receipt-divider" />
-
-          <div className="vp-receipt-meta">
-            <div className="vp-receipt-kv">
-              <span>Status</span>
-              <strong style={{ color: '#0d9488' }}>Selesai</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>ID / Ref</span>
-              <button type="button" className="vp-receipt-id-btn" onClick={handleCopyId}>
-                {selectedTx.id}
+        <form onSubmit={handleSaveInfo} className="lg-surface vp-info-form">
+          <div className="vp-info-avatar-wrap">
+            <div className="vp-info-avatar">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Foto profil VersePay" />
+              ) : (
+                <span>VP</span>
+              )}
+              <button
+                type="button"
+                className="vp-info-avatar-btn"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Pilih Gambar
               </button>
             </div>
-            <div className="vp-receipt-kv">
-              <span>Waktu</span>
-              <strong>{formatDateID(selectedTx.createdAt)}</strong>
-            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handlePickAvatar}
+            />
           </div>
 
-          <div className="vp-receipt-actions">
-            <button type="button" className="lg-btn-primary" onClick={handleShareReceipt}>
-              Bagikan Struk
-            </button>
-            <button type="button" className="lg-btn-primary" onClick={handleCopyId}>
-              Salin Ref
-            </button>
+          <div className="vp-field-group">
+            <span>Nomor Telepon Utama</span>
+            <div className="vp-locked-input-wrap">
+              <input
+                type="tel"
+                readOnly
+                aria-readonly="true"
+                className="lg-input vp-input--locked"
+                value={normalizedPhone}
+              />
+              <LockIcon />
+            </div>
+            <span className="vp-field-hint">
+              Nomor telepon adalah ID utama akun dan tidak dapat diubah di sini.
+            </span>
           </div>
-        </section>
+
+          <label className="vp-field-group">
+            <span>Nama Pengguna</span>
+            <input
+              type="text"
+              className="lg-input"
+              value={ownerDraft}
+              onChange={(e) => setOwnerDraft(e.target.value)}
+            />
+          </label>
+
+          <div className="vp-field-group">
+            <span>Tanggal Lahir</span>
+            <div className="vp-locked-input-wrap">
+              <input
+                type="date"
+                readOnly={isDemographicsLocked}
+                disabled={isDemographicsLocked}
+                aria-readonly={isDemographicsLocked}
+                className={`lg-input ${isDemographicsLocked ? 'vp-input--locked' : ''}`}
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+              />
+              {isDemographicsLocked && <LockIcon />}
+            </div>
+            {isDemographicsLocked && (
+              <span className="vp-field-hint">
+                Tanggal lahir sudah dikunci permanen setelah disimpan.
+              </span>
+            )}
+          </div>
+
+          <div className="vp-field-group">
+            <span>Jenis Kelamin</span>
+            <div className="vp-locked-input-wrap">
+              <select
+                disabled={isDemographicsLocked}
+                aria-disabled={isDemographicsLocked}
+                className={`lg-input ${isDemographicsLocked ? 'vp-input--locked' : ''}`}
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+              >
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+              {isDemographicsLocked && <LockIcon />}
+            </div>
+            {isDemographicsLocked && (
+              <span className="vp-field-hint">
+                Jenis kelamin sudah dikunci permanen mengikuti data KYC.
+              </span>
+            )}
+          </div>
+
+          <button type="submit" className="lg-btn-primary vp-info-save-btn">
+            SIMPAN
+          </button>
+        </form>
       </div>
     );
   }
 
   return (
-    <div className="lg-view-enter">
-      <div>
-        <h1 className="lg-large-title">History</h1>
-        <p className="lg-subtitle">Catatan mutasi masuk dan keluar VersePay</p>
-      </div>
-
-      <div className="lg-chip-row">
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'all' ? 'is-active' : ''}`}
-          onClick={() => setFilter('all')}
-        >
-          Semua
-        </button>
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'in' ? 'is-active' : ''}`}
-          onClick={() => setFilter('in')}
-        >
-          Masuk
-        </button>
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'out' ? 'is-active' : ''}`}
-          onClick={() => setFilter('out')}
-        >
-          Keluar
-        </button>
-      </div>
-
-      <section className="lg-inset-list">
-        {filtered.length === 0 ? (
-          <div className="lg-row" style={{ color: 'var(--lg-muted)' }}>
-            Belum ada riwayat pada filter ini.
+    <div className="lg-view-enter vp-profile-page">
+      <section className="vp-ref-hero">
+        <div className="vp-ref-hero-top">
+          <div className="vp-ref-avatar" aria-hidden="true">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Avatar VersePay" />
+            ) : (
+              <span>VP</span>
+            )}
           </div>
-        ) : (
-          filtered.map((tx) => {
-            const isCredit = Number(tx.amount) >= 0;
-            const absAmount = Math.abs(Number(tx.amount || 0));
-            const counterparty = tx.counterparty || tx.recipient || 'VersePay';
-            return (
-              <button
-                key={tx.id}
-                type="button"
-                className="lg-row vp-tx-row"
-                onClick={() => setSelectedTx(tx)}
-              >
-                <div className="vp-tx-left">
-                  <div className="vp-tx-title truncate">{tx.title || tx.note || 'Transaksi'}</div>
-                  <div className="vp-tx-sub truncate">
-                    {counterparty} • {formatDateID(tx.createdAt)}
-                  </div>
-                </div>
-                <div
-                  className={`vp-tx-amount whitespace-nowrap shrink-0 ${
-                    isCredit ? 'vp-tx-amount--in' : 'vp-tx-amount--out'
-                  }`}
-                >
-                  {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
-                </div>
-              </button>
-            );
-          })
-        )}
+          <div className="vp-ref-hero-meta">
+            <div className="vp-ref-name">{savedName}</div>
+            <div className="vp-ref-phone">Nomor : {normalizedPhone}</div>
+            <span className="vp-ref-status">Status Akun : Aktif</span>
+          </div>
+        </div>
+
+        <div className="vp-ref-balance-card">
+          <div>
+            <div className="vp-ref-balance-label">Saldo Anda</div>
+            <div className="vp-ref-balance-value whitespace-nowrap">
+              {formatIDR(Number(wallet?.balance || 0))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="vp-ref-topup-btn"
+            onClick={() => onOpenTopUp?.()}
+          >
+            Isi Saldo
+          </button>
+        </div>
       </section>
+
+      <div className="vp-section-label">Umum</div>
+      <section className="lg-inset-list">
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setSubPage('info')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="account" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Detail Akun</div>
+              <div className="vp-ref-row-sub">Informasi detail akun Anda</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('qris')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="qr" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">QRIS Saya</div>
+              <div className="vp-ref-row-sub">QR permanen • {savedName}</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('favorites')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="star" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Daftar Favorit</div>
+              <div className="vp-ref-row-sub">Nomor dan layanan yang sering dipakai</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('referral')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="referral" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Program Referral</div>
+              <div className="vp-ref-row-sub">Ajak teman memakai VersePay</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+      </section>
+
+      <div className="vp-section-label">Atur &amp; Keamanan</div>
+      <section className="lg-inset-list">
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('pin')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="pin" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Ganti PIN</div>
+              <div className="vp-ref-row-sub">Menu ganti PIN transaksi Anda</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+
+        <div className="lg-row vp-ref-row vp-row--static">
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="biometric" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Kunci Biometrik</div>
+              <div className="vp-ref-row-sub">Verifikasi cepat saat transaksi</div>
+            </span>
+          </span>
+          <ToggleSwitch
+            checked={biometricEnabled}
+            label="Kunci Biometrik"
+            onChange={(val) => {
+              onToggleBiometric?.(val);
+              onNotice?.(val ? 'Biometrik aktif' : 'Biometrik nonaktif');
+            }}
+          />
+        </div>
+
+        <div className="lg-row vp-ref-row vp-row--static">
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="bell" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Notifikasi Transaksi</div>
+              <div className="vp-ref-row-sub">Info mutasi masuk dan keluar</div>
+            </span>
+          </span>
+          <ToggleSwitch
+            checked={notificationsEnabled}
+            label="Notifikasi Transaksi"
+            onChange={(val) => {
+              onToggleNotifications?.(val);
+              onNotice?.(val ? 'Notifikasi aktif' : 'Notifikasi nonaktif');
+            }}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="lg-row vp-ref-row"
+          onClick={() => onChangeLanguage?.(language === 'id' ? 'en' : 'id')}
+        >
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="globe" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Bahasa</div>
+              <div className="vp-ref-row-sub">
+                {language === 'en' ? 'English' : 'Bahasa Indonesia'}
+              </div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+      </section>
+
+      <div className="vp-section-label">Akun</div>
+      <section className="lg-inset-list">
+        <button type="button" className="lg-row vp-ref-row" onClick={() => setActiveModal('privacy')}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon">
+              <ProfileIcon kind="shield" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title">Kebijakan Privasi</div>
+              <div className="vp-ref-row-sub">
+                Aturan privasi &amp; batas saldo {formatIDR(MAX_WALLET_BALANCE)}
+              </div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+      </section>
+
+      <div className="vp-section-label">Lainnya</div>
+      <section className="lg-inset-list">
+        <button type="button" className="lg-row vp-ref-row" onClick={() => onLogout?.()}>
+          <span className="vp-ref-row-left">
+            <span className="vp-ref-icon vp-ref-icon--danger">
+              <ProfileIcon kind="logout" />
+            </span>
+            <span>
+              <div className="vp-ref-row-title vp-logout-text">Keluar Akun</div>
+              <div className="vp-ref-row-sub">Keluar dari akun Anda</div>
+            </span>
+          </span>
+          <ChevronRight />
+        </button>
+      </section>
+
+      <footer className="vp-legal-footer">
+        <button type="button" className="vp-legal-link" onClick={() => setActiveModal('terms')}>
+          Syarat &amp; Ketentuan
+        </button>
+      </footer>
+
+      <ProfileModal
+        open={activeModal === 'qris'}
+        title="QRIS Saya"
+        subtitle="Kode QR permanen berbasis ID & nomor akun"
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="vp-qris-card">
+          <div className="vp-qris-merchant">{savedName}</div>
+          <div className="vp-qris-meta">
+            {accountId} • {normalizedPhone}
+          </div>
+          <div className="lg-qr-frame">
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${qrMatrix.size}, 9px)`,
+                gap: 0,
+                width: qrMatrix.size * 9,
+                height: qrMatrix.size * 9,
+              }}
+            >
+              {qrMatrix.cells.map((dark, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: 9,
+                    height: 9,
+                    background: dark ? '#0b1324' : '#ffffff',
+                  }}
+                />
+              ))}
+            </div>
+            <div className="lg-qr-center-badge">VP</div>
+          </div>
+          <div className="vp-qris-payload">{permanentQrisPayload}</div>
+          <button type="button" className="lg-btn-primary" style={{ width: '100%' }} onClick={handleCopyAccountId}>
+            Salin ID {accountId}
+          </button>
+        </div>
+      </ProfileModal>
+
+      <ProfileModal
+        open={activeModal === 'favorites'}
+        title="Daftar Favorit"
+        subtitle="Simpan nomor tujuan untuk akses cepat"
+        onClose={() => setActiveModal(null)}
+      >
+        <form onSubmit={handleAddFavorite} className="vp-modal-form">
+          <input
+            type="tel"
+            className="lg-input"
+            placeholder="Tambah nomor HP (contoh: 081234567890)"
+            value={favInput}
+            onChange={(e) => setFavInput(e.target.value)}
+          />
+          <button type="submit" className="lg-btn-primary">
+            Simpan Favorit
+          </button>
+        </form>
+        <div className="lg-inset-list">
+          {favorites.map((item) => (
+            <div key={item.id} className="lg-row vp-row--static">
+              <div>
+                <div style={{ fontWeight: 700 }}>{item.name}</div>
+                <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{item.target}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </ProfileModal>
+
+      <ProfileModal
+        open={activeModal === 'referral'}
+        title="Program Referral"
+        subtitle="Bagikan kode undangan VersePay"
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="vp-help-copy">
+          Ajak teman mendaftar dan bertransaksi menggunakan nomor aktif di VersePay.
+        </div>
+        <div className="vp-qr-id-box" style={{ textAlign: 'center' }}>
+          VP-REF-7891
+        </div>
+        <button type="button" className="lg-btn-primary" onClick={handleCopyReferral}>
+          Salin Kode Referral
+        </button>
+      </ProfileModal>
+
+      <ProfileModal
+        open={activeModal === 'pin'}
+        title="Ganti PIN"
+        subtitle="Masukkan PIN lama dan PIN baru (6 digit)"
+        onClose={() => setActiveModal(null)}
+      >
+        <form onSubmit={handleSavePin} className="vp-modal-form">
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            className="lg-input"
+            placeholder="PIN lama"
+            value={oldPin}
+            onChange={(e) => setOldPin(e.target.value.replace(/\D/g, ''))}
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            className="lg-input"
+            placeholder="PIN baru (6 digit)"
+            value={newPin}
+            onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
+          />
+          <button type="submit" className="lg-btn-primary">
+            Perbarui PIN
+          </button>
+        </form>
+      </ProfileModal>
+
+      <ProfileModal
+        open={activeModal === 'privacy'}
+        title="Kebijakan Privasi"
+        subtitle="Perlindungan data & batas akun VersePay"
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="vp-help-copy">
+          VersePay menjaga keamanan nomor telepon, PIN, dan riwayat transaksi Anda. Batas saldo maksimal akun adalah {formatIDR(MAX_WALLET_BALANCE)}.
+        </div>
+      </ProfileModal>
+
+      <ProfileModal
+        open={activeModal === 'terms'}
+        title="Syarat & Ketentuan"
+        subtitle="Ketentuan penggunaan VersePay"
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="vp-help-copy">
+          Seluruh transfer menggunakan nomor tujuan yang valid dan tunduk pada verifikasi PIN atau biometrik.
+        </div>
+      </ProfileModal>
     </div>
   );
 }

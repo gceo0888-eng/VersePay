@@ -79,7 +79,7 @@ export default function HistoryView({
         'Status: Selesai',
         `Nominal: ${isCredit ? '+' : '-'}${formatIDR(absAmount)}`,
         `Layanan: ${selectedTx.title || 'Transaksi'}`,
-        `Tujuan: ${selectedTx.counterparty || 'VersePay'}`,
+        `Tujuan: ${selectedTx.counterparty || selectedTx.recipient || 'VersePay'}`,
         `Metode: ${methodLabel}`,
         `Ref: ${selectedTx.id}`,
       ].join('\n');
@@ -120,28 +120,32 @@ export default function HistoryView({
 
           <div className="vp-receipt-hero">
             <div
-              className="vp-receipt-amount"
+              className="vp-receipt-amount whitespace-nowrap"
               style={{ color: isCredit ? '#0d9488' : '#0066e3' }}
             >
               {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
             </div>
-            <div className="vp-receipt-title">{selectedTx.title || 'Transaksi'}</div>
-            <div className="vp-receipt-sub">{selectedTx.counterparty || 'VersePay Sandbox'}</div>
+            <div className="vp-receipt-title">{selectedTx.title || selectedTx.note || 'Transaksi'}</div>
+            <div className="vp-receipt-sub">
+              {selectedTx.counterparty || selectedTx.recipient || 'VersePay Sandbox'}
+            </div>
             <span className="vp-receipt-type-chip">{typeLabel}</span>
           </div>
 
           <div className="vp-receipt-summary">
             <div className="vp-receipt-total-row">
               <span>Total Bayar</span>
-              <strong>{formatIDR(absAmount)}</strong>
+              <strong className="whitespace-nowrap shrink-0">{formatIDR(absAmount)}</strong>
             </div>
             <div className="vp-receipt-kv">
               <span>Nominal Dasar</span>
-              <strong>{formatIDR(baseAmount)}</strong>
+              <strong className="whitespace-nowrap shrink-0">{formatIDR(baseAmount)}</strong>
             </div>
             <div className="vp-receipt-kv">
               <span>Biaya Admin</span>
-              <strong>{fee === 0 ? 'Gratis' : formatIDR(fee)}</strong>
+              <strong className="whitespace-nowrap shrink-0">
+                {fee === 0 ? 'Gratis' : formatIDR(fee)}
+              </strong>
             </div>
             <div className="vp-receipt-kv">
               <span>Metode Pembayaran</span>
@@ -220,26 +224,27 @@ export default function HistoryView({
         ) : (
           filtered.map((tx) => {
             const isCredit = Number(tx.amount) >= 0;
+            const absAmount = Math.abs(Number(tx.amount || 0));
+            const counterparty = tx.counterparty || tx.recipient || 'VersePay';
             return (
               <button
                 key={tx.id}
                 type="button"
-                className="lg-row"
+                className="lg-row vp-tx-row"
                 onClick={() => setSelectedTx(tx)}
               >
-                <div>
-                  <div style={{ fontWeight: 700 }}>{tx.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>
-                    {tx.counterparty} • {formatDateID(tx.createdAt)}
+                <div className="vp-tx-left">
+                  <div className="vp-tx-title truncate">{tx.title || tx.note || 'Transaksi'}</div>
+                  <div className="vp-tx-sub truncate">
+                    {counterparty} • {formatDateID(tx.createdAt)}
                   </div>
                 </div>
                 <div
-                  style={{
-                    fontWeight: 800,
-                    color: isCredit ? 'var(--lg-teal)' : 'var(--lg-text)',
-                  }}
+                  className={`vp-tx-amount whitespace-nowrap shrink-0 ${
+                    isCredit ? 'vp-tx-amount--in' : 'vp-tx-amount--out'
+                  }`}
                 >
-                  {isCredit ? `+${formatIDR(Math.abs(tx.amount))}` : `-${formatIDR(Math.abs(tx.amount))}`}
+                  {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
                 </div>
               </button>
             );

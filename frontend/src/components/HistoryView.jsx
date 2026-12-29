@@ -15,12 +15,20 @@ function formatDateID(iso) {
 
 export default function HistoryView({
   transactions = [],
+  initialTx = null,
+  onClearInitialTx,
   onRepeatTransaction,
   onDetailVisibilityChange,
   onNotice,
 }) {
   const [filter, setFilter] = useState('all');
-  const [selectedTx, setSelectedTx] = useState(null);
+  const [selectedTx, setSelectedTx] = useState(initialTx);
+
+  useEffect(() => {
+    if (initialTx) {
+      setSelectedTx(initialTx);
+    }
+  }, [initialTx]);
 
   useEffect(() => {
     onDetailVisibilityChange?.(Boolean(selectedTx));
@@ -38,30 +46,43 @@ export default function HistoryView({
     return transactions;
   }, [transactions, filter]);
 
+  function closeDetail() {
+    setSelectedTx(null);
+    onClearInitialTx?.();
+    onDetailVisibilityChange?.(false);
+  }
+
   if (selectedTx) {
     const isCredit = Number(selectedTx.amount) >= 0;
     const absAmount = Math.abs(Number(selectedTx.amount || 0));
     const fee = Number(selectedTx.adminFee || 0);
     const baseAmount = Math.max(0, absAmount - fee);
     const typeLabel = isCredit ? 'TOP UP / MASUK' : 'PEMBAYARAN / KELUAR';
+    const methodLabel =
+      selectedTx.authMethod === 'qris'
+        ? 'QRIS'
+        : isCredit
+          ? 'QRIS Top-Up'
+          : 'Transfer';
 
     async function handleCopyId() {
       try {
         await navigator.clipboard?.writeText(selectedTx.id);
-        onNotice?.(`ID ${selectedTx.id} disalin`);
+        onNotice?.(`Ref ${selectedTx.id} disalin`);
       } catch {
-        onNotice?.(`ID: ${selectedTx.id}`);
+        onNotice?.(`Ref: ${selectedTx.id}`);
       }
     }
 
     async function handleShareReceipt() {
       const text = [
-        `VersePay • Rincian Transaksi`,
-        `Status: Selesai`,
+        'VersePay • Rincian Transaksi',
+        'Status: Selesai',
         `Nominal: ${isCredit ? '+' : '-'}${formatIDR(absAmount)}`,
         `Layanan: ${selectedTx.title || 'Transaksi'}`,
         `Tujuan: ${selectedTx.counterparty || 'VersePay'}`,
-        `ID: ${selectedTx.id}`,
+        `Metode: ${methodLabel}`,
+        `Ref: ${selectedTx.id}`,
       ].join('\n');
 
       if (typeof navigator !== 'undefined' && navigator.share) {
@@ -83,19 +104,12 @@ export default function HistoryView({
     return (
       <div className="lg-view-enter">
         <div className="lg-detail-topbar">
-          <button
-            type="button"
-            className="lg-back-pill"
-            onClick={() => {
-              setSelectedTx(null);
-              onDetailVisibilityChange?.(false);
-            }}
-          >
+          <button type="button" className="lg-back-pill" onClick={closeDetail}>
             ← Kembali
           </button>
           <div style={{ fontWeight: 800, fontSize: 16 }}>Rincian Transaksi</div>
           <button type="button" className="lg-link-btn" onClick={handleCopyId}>
-            Salin ID
+            Salin Ref
           </button>
         </div>
 
@@ -132,7 +146,7 @@ export default function HistoryView({
             </div>
             <div className="vp-receipt-kv">
               <span>Metode Pembayaran</span>
-              <strong>{String(selectedTx.authMethod || 'Saldo VersePay').toUpperCase()}</strong>
+              <strong>{methodLabel}</strong>
             </div>
           </div>
 
@@ -144,7 +158,7 @@ export default function HistoryView({
               <strong style={{ color: '#0d9488' }}>Selesai</strong>
             </div>
             <div className="vp-receipt-kv">
-              <span>ID Transaksi</span>
+              <span>ID / Ref</span>
               <button type="button" className="vp-receipt-id-btn" onClick={handleCopyId}>
                 {selectedTx.id}
               </button>
@@ -159,14 +173,16 @@ export default function HistoryView({
             <button type="button" className="lg-btn-secondary" onClick={handleShareReceipt}>
               Bagikan Struk
             </button>
+            <button type="button" className="lg-btn-secondary" onClick={handleCopyId}>
+              Salin Ref
+            </button>
             {!isCredit && (
               <button
                 type="button"
                 className="lg-btn-primary"
                 onClick={() => {
                   const target = selectedTx;
-                  setSelectedTx(null);
-                  onDetailVisibilityChange?.(false);
+                  closeDetail();
                   onRepeatTransaction?.({
                     recipient: target.counterparty,
                     amount: absAmount,
@@ -183,15 +199,8 @@ export default function HistoryView({
           </div>
         </section>
 
-        <button
-          type="button"
-          className="lg-btn-secondary"
-          onClick={() => {
-            setSelectedTx(null);
-            onDetailVisibilityChange?.(false);
-          }}
-        >
-          Kembali ke Riwayat
+        <button type="button" className="lg-btn-secondary" onClick={closeDetail}>
+          Lihat Riwayat
         </button>
       </div>
     );

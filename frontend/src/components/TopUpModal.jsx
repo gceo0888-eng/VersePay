@@ -9,6 +9,12 @@ import {
 
 const PRESETS = [25000, 50000, 100000, 250000, 500000, 1000000];
 
+function formatDots(digits) {
+  const clean = String(digits || '').replace(/\D/g, '');
+  if (!clean) return '';
+  return Number(clean).toLocaleString('id-ID');
+}
+
 function buildQrMatrix(payload) {
   const size = 21;
   let hash = 2166136261;
@@ -53,11 +59,11 @@ export default function TopUpModal({
   onConfirmPaid,
 }) {
   const [step, setStep] = useState('amount'); // 'amount' | 'qris'
-  const [amountInput, setAmountInput] = useState('50000');
+  const [amountDigits, setAmountDigits] = useState('50000');
   const [errorMsg, setErrorMsg] = useState('');
 
   const remainingQuota = getRemainingBalanceQuota(balance);
-  const parsedAmount = Number(String(amountInput || '').replace(/\D/g, '') || 0);
+  const parsedAmount = Number(amountDigits || 0);
   const isOverLimit = parsedAmount > remainingQuota;
 
   const qrPayload = useMemo(
@@ -71,7 +77,7 @@ export default function TopUpModal({
     setStep('amount');
     setErrorMsg('');
     if (remainingQuota > 0 && parsedAmount > remainingQuota) {
-      setAmountInput(String(Math.min(50000, remainingQuota)));
+      setAmountDigits(String(Math.min(50000, remainingQuota)));
     }
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -140,7 +146,7 @@ export default function TopUpModal({
                     style={disabled ? { opacity: 0.42, cursor: 'not-allowed' } : undefined}
                     onClick={() => {
                       setErrorMsg('');
-                      setAmountInput(String(preset));
+                      setAmountDigits(String(preset));
                     }}
                   >
                     {formatIDR(preset)}
@@ -152,20 +158,19 @@ export default function TopUpModal({
             <input
               type="text"
               inputMode="numeric"
-              pattern="[0-9]*"
               className="lg-input"
-              placeholder="Masukkan nominal bebas (contoh: 50000)"
-              value={amountInput}
+              placeholder="Masukkan nominal bebas (contoh: 50.000)"
+              value={formatDots(amountDigits)}
               onChange={(e) => {
-                const digitsOnly = e.target.value.replace(/\D/g, '');
+                const digits = e.target.value.replace(/\D/g, '');
                 setErrorMsg('');
-                setAmountInput(digitsOnly);
+                setAmountDigits(digits);
               }}
             />
 
             {(errorMsg || isOverLimit) && (
               <div className="lg-dana-error">
-                {errorMsg || `Melebihi batas saldo maksimal Rp 2.000.000. Sisa kuota: ${formatIDR(remainingQuota)}.`}
+                {errorMsg || `Saldo telah mencapai batas maksimal. Sisa kuota: ${formatIDR(remainingQuota)}.`}
               </div>
             )}
 

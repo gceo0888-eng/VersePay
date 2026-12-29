@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { formatIDR } from '../utils/versePayFormat';
 
 function formatDateID(iso) {
@@ -20,93 +21,90 @@ export default function ReceiptModal({
   onRepeat,
   onNotice,
 }) {
-  if (!receipt) return null;
+  useEffect(() => {
+    if (!receipt || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [receipt]);
 
-  const amount = Number(receipt.amount || 0);
+  if (!receipt || typeof document === 'undefined') return null;
+
+  const absAmount = Math.abs(Number(receipt.amount || 0));
   const fee = Number(receipt.adminFee || 0);
-  const authLabel =
-    receipt.authMethod === 'biometric'
-      ? 'Biometrik'
-      : receipt.authMethod === 'pin'
-        ? 'PIN 6-Digit'
-        : 'Saldo VersePay';
+  const refCode = receipt.id || 'VP-000000';
 
-  function buildReceiptText() {
-    return [
-      'STRUK DIGITAL VERSEPAY',
-      `ID: ${receipt.id}`,
-      `Layanan: ${receipt.note || 'Transaksi'}`,
-      `Tujuan: ${receipt.recipient}`,
-      `Nominal: ${formatIDR(amount)}`,
-      `Biaya Admin: ${formatIDR(fee)}`,
-      `Metode: ${authLabel}`,
-      `Waktu: ${formatDateID(receipt.createdAt)}`,
+  async function handleShare() {
+    const text = [
+      'VersePay • Transaksi Berhasil',
+      `Layanan: ${receipt.note || 'Transfer Saldo'}`,
+      `Tujuan: ${receipt.recipient || '-'}`,
+      `Nominal: ${formatIDR(absAmount)}`,
+      'Metode: Transfer',
+      `Ref: ${refCode}`,
     ].join('\n');
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: 'Struk VersePay', text });
+        return;
+      } catch {
+        // Fallback ke clipboard
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(text);
+      onNotice?.('Struk disalin');
+    } catch {
+      onNotice?.('Struk siap dibagikan');
+    }
   }
 
   async function handleCopyRef() {
     try {
-      await navigator.clipboard?.writeText(receipt.id);
-      onNotice?.(`Ref ${receipt.id} disalin`);
+      await navigator.clipboard?.writeText(refCode);
+      onNotice?.(`Ref ${refCode} disalin`);
     } catch {
-      onNotice?.(`Ref: ${receipt.id}`);
+      onNotice?.(`Ref: ${refCode}`);
     }
   }
 
-  async function handleShareReceipt() {
-    const text = buildReceiptText();
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        await navigator.share({
-          title: `Struk VersePay • ${receipt.id}`,
-          text,
-        });
-        onNotice?.('Struk berhasil dibagikan');
-        return;
-      }
-      await navigator.clipboard?.writeText(text);
-      onNotice?.('Ringkasan struk disalin ke clipboard');
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-      try {
-        await navigator.clipboard?.writeText(text);
-        onNotice?.('Ringkasan struk disalin ke clipboard');
-      } catch {
-        onNotice?.('Gagal membagikan struk');
-      }
-    }
-  }
-
-  return (
+  return createPortal(
     <div
-      className="lg-sheet-backdrop"
+      className="lg-sheet-backdrop vp-profile-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Struk Transaksi"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="lg-sheet">
+      <div
+        className="lg-sheet vp-profile-sheet"
+        onClick={(e) => e.stopPropagation()}
+        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+      >
         <div className="lg-sheet-handle" />
-        <div style={{ textAlign: 'center', marginBottom: 12 }}>
+
+        <div style={{ textAlign: 'center' }}>
           <span className="lg-receipt-badge">TRANSAKSI BERHASIL</span>
-          <div style={{ fontSize: 28, fontWeight: 800, marginTop: 8, color: 'var(--lg-blue)' }}>
-            {formatIDR(amount)}
+          <div className="lg-security-amount" style={{ marginTop: 10 }}>
+            {formatIDR(absAmount)}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--lg-muted)', marginTop: 2 }}>
-            Ref: {receipt.id} • {formatDateID(receipt.createdAt)}
+          <div style={{ fontSize: 12.5, color: 'var(--lg-muted)' }}>
+            Ref: {refCode} • {formatDateID(receipt.createdAt)}
           </div>
         </div>
 
         <div className="lg-inset-list">
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Layanan</span>
-            <strong>{receipt.note || 'Transaksi'}</strong>
+            <strong>{receipt.note || 'Transfer Saldo'}</strong>
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Tujuan</span>
-            <strong>{receipt.recipient}</strong>
+            <strong style={{ textAlign: 'right' }}>{receipt.recipient || '-'}</strong>
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Biaya Admin</span>
@@ -114,12 +112,12 @@ export default function ReceiptModal({
           </div>
           <div className="lg-row">
             <span style={{ color: 'var(--lg-muted)' }}>Metode</span>
-            <strong>{authLabel}</strong>
+            <strong>Transfer</strong>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-          <button type="button" className="lg-btn-secondary" onClick={handleShareReceipt}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <button type="button" className="lg-btn-secondary" onClick={handleShare}>
             Bagikan Struk
           </button>
           <button type="button" className="lg-btn-secondary" onClick={handleCopyRef}>
@@ -127,7 +125,7 @@ export default function ReceiptModal({
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button
             type="button"
             className="lg-btn-secondary"
@@ -142,14 +140,14 @@ export default function ReceiptModal({
             type="button"
             className="lg-btn-primary"
             onClick={() => {
-              const target = receipt;
               onClose?.();
               onRepeat?.({
-                recipient: target.recipient,
-                amount: target.amount,
-                adminFee: target.adminFee,
-                note: target.note,
-                source: 'repeat',
+                recipient: receipt.recipient,
+                amount: absAmount,
+                baseAmount: Math.max(0, absAmount - fee),
+                adminFee: fee,
+                note: receipt.note || 'Transfer Saldo',
+                source: 'transfer',
               });
             }}
           >
@@ -157,15 +155,11 @@ export default function ReceiptModal({
           </button>
         </div>
 
-        <button
-          type="button"
-          className="lg-btn-secondary"
-          style={{ width: '100%', marginTop: 10 }}
-          onClick={onClose}
-        >
+        <button type="button" className="lg-btn-primary" style={{ width: '100%' }} onClick={onClose}>
           Selesai
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

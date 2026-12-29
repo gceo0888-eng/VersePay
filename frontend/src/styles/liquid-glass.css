@@ -42,6 +42,12 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+body.vp-hide-nav .lg-nav-wrap {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .lg-app {
   min-height: 100dvh;
   width: 100%;
@@ -82,7 +88,7 @@ body,
   top: calc(14px + var(--lg-safe-top));
   left: 16px;
   right: 16px;
-  z-index: 95;
+  z-index: 150;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -91,7 +97,7 @@ body,
 .lg-toast {
   pointer-events: auto;
   border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(11, 19, 36, 0.78);
+  background: rgba(11, 19, 36, 0.8);
   backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
   color: #ffffff;
@@ -103,18 +109,16 @@ body,
     0 18px 38px rgba(11, 19, 36, 0.26),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
   cursor: pointer;
-  animation: lgToastIn 0.36s var(--lg-ease-glass) both;
+  animation: lgToastIn 0.34s var(--lg-ease-glass) both;
 }
 
 @keyframes lgToastIn {
   from {
     opacity: 0;
-    filter: blur(10px);
     transform: translateY(-18px) scale(0.92);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translateY(0) scale(1);
   }
 }
@@ -123,18 +127,16 @@ body,
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: lgViewIn 0.4s var(--lg-ease-glass) both;
+  animation: lgViewIn 0.36s var(--lg-ease-glass) both;
 }
 
 @keyframes lgViewIn {
   from {
     opacity: 0;
-    filter: blur(8px);
-    transform: translateY(14px) scale(0.982);
+    transform: translateY(14px) scale(0.985);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translateY(0) scale(1);
   }
 }
@@ -457,40 +459,40 @@ body,
   transform: scale(0.96);
 }
 
-/* Liquid Glass Pop-up / Bottom Sheet with smooth motion blur */
+/* Liquid Glass Pop-up / Bottom Sheet */
 .lg-sheet-backdrop {
   position: fixed;
-  inset: -24px;
-  z-index: 80;
+  inset: 0;
+  z-index: 120;
   background:
     radial-gradient(circle at 50% 72%, rgba(14, 165, 233, 0.16), transparent 60%),
-    rgba(9, 16, 32, 0.38);
+    rgba(9, 16, 32, 0.42);
   backdrop-filter: blur(18px) saturate(1.35);
   -webkit-backdrop-filter: blur(18px) saturate(1.35);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: calc(36px + var(--lg-safe-top)) 28px calc(36px + var(--lg-safe-bottom));
-  animation: lgBackdropBlurIn 0.34s var(--lg-ease-glass) both;
+  padding: calc(16px + var(--lg-safe-top)) 14px calc(16px + var(--lg-safe-bottom));
+  animation: lgBackdropFadeIn 0.24s var(--lg-ease-glass) both;
 }
 
 .lg-sheet {
   position: relative;
   width: 100%;
   max-width: 452px;
-  max-height: 88dvh;
+  max-height: 90dvh;
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--lg-surface-strong);
   backdrop-filter: blur(32px) saturate(1.65);
   -webkit-backdrop-filter: blur(32px) saturate(1.65);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 34px;
   padding: 14px 20px 24px;
   box-shadow:
     0 30px 76px rgba(9, 16, 32, 0.32),
     0 4px 16px rgba(0, 102, 227, 0.1),
     inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
-  animation: lgSheetLiquidIn 0.42s var(--lg-ease-glass) both;
+  animation: lgSheetLiquidIn 0.36s var(--lg-ease-glass) both;
 }
 
 .lg-sheet::before {
@@ -721,33 +723,26 @@ body,
   50% { top: 62px; }
 }
 
-@keyframes lgBackdropBlurIn {
+@keyframes lgBackdropFadeIn {
   from {
     opacity: 0;
-    backdrop-filter: blur(0px) saturate(1);
-    -webkit-backdrop-filter: blur(0px) saturate(1);
   }
   to {
     opacity: 1;
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
   }
 }
 
 @keyframes lgSheetLiquidIn {
   from {
     opacity: 0;
-    filter: blur(14px);
-    transform: translateY(44px) scale(0.93);
+    transform: translateY(44px) scale(0.94);
   }
   65% {
     opacity: 1;
-    filter: blur(2px);
-    transform: translateY(-4px) scale(1.008);
+    transform: translateY(-4px) scale(1.006);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translateY(0) scale(1);
   }
 }
@@ -1018,18 +1013,16 @@ body,
   max-width: 460px;
   width: 100%;
   margin: 0 auto;
-  animation: lgAuthSlideIn 0.4s var(--lg-ease-glass) both;
+  animation: lgAuthSlideIn 0.36s var(--lg-ease-glass) both;
 }
 
 @keyframes lgAuthSlideIn {
   from {
     opacity: 0;
-    filter: blur(10px);
-    transform: translateX(26px) scale(0.975);
+    transform: translateX(26px) scale(0.98);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translateX(0) scale(1);
   }
 }

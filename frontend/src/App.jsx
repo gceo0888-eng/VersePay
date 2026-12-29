@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import api from './api/axios';
 import LiquidGlassNav from './components/LiquidGlassNav';
+import HomeView from './components/HomeView';
 import ProfileView from './components/ProfileView';
 import PaymentsView from './components/PaymentsView';
 import QrisView from './components/QrisView';
@@ -12,22 +13,12 @@ import SecurityPinModal from './components/SecurityPinModal';
 import ReceiptModal from './components/ReceiptModal';
 import LandingAuthView from './components/LandingAuthView';
 import { formatIDR } from './utils/versePayFormat';
+import { validateTopUpAmount } from './utils/walletLimits';
 import {
   applyDemoTransaction,
   loadDemoState,
   saveDemoState,
 } from './utils/demoLedger';
-
-const HOME_SHORTCUTS = [
-  { id: 'pulsa', label: 'Pulsa', badge: 'TEL' },
-  { id: 'pln', label: 'Token PLN', badge: '⚡' },
-  { id: 'dana', label: 'DANA', badge: 'DN' },
-  { id: 'gopay', label: 'GoPay', badge: 'GP' },
-  { id: 'ff', label: 'Free Fire', badge: 'FF' },
-  { id: 'data', label: 'Paket Data', badge: '5G' },
-  { id: 'internet', label: 'Internet', badge: 'NET' },
-  { id: 'pdam', label: 'Air PDAM', badge: 'H2O' },
-];
 
 function readTabFromHash() {
   if (typeof window === 'undefined') return 'home';
@@ -46,7 +37,6 @@ export default function App() {
   const [demoState, setDemoState] = useState(() => loadDemoState());
   const [activeTab, setActiveTab] = useState(() => readTabFromHash());
   const [paymentSeed, setPaymentSeed] = useState(null);
-  const [showBalance, setShowBalance] = useState(true);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmTx, setConfirmTx] = useState(null);
@@ -202,8 +192,9 @@ export default function App() {
 
   async function handleConfirmTopUp(val) {
     const amount = Number(val || 0);
-    if (amount <= 0) {
-      showToast('Nominal Top-Up tidak valid.');
+    const limitCheck = validateTopUpAmount(wallet.balance, amount);
+    if (!limitCheck.ok) {
+      showToast(limitCheck.message);
       return;
     }
 
@@ -238,6 +229,7 @@ export default function App() {
 
       if (res.ok) {
         setDemoState(res.state);
+        setTopUpOpen(false);
         showToast(`Top-Up ${formatIDR(amount)} berhasil`);
       } else {
         showToast(res.message);
@@ -427,128 +419,27 @@ export default function App() {
       {toastNode}
       <div className="lg-container">
         {activeTab === 'home' && (
-          <div key="home" className="lg-view-enter">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>VersePay</div>
-                <div style={{ fontSize: 20, fontWeight: 800 }}>{wallet.owner}</div>
-              </div>
-              <span className="lg-btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }}>
-                Demo Aktif
-              </span>
-            </div>
-
-            <section className="lg-balance-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, opacity: 0.9 }}>
-                <span>Saldo • {wallet.walletId}</span>
-                <button
-                  type="button"
-                  onClick={() => setShowBalance((v) => !v)}
-                  style={{
-                    background: 'rgba(255,255,255,0.18)',
-                    color: '#fff',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                    borderRadius: 999,
-                    padding: '4px 11px',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showBalance ? 'Sembunyikan' : 'Tampilkan'}
-                </button>
-              </div>
-              <div className="lg-balance-amount">
-                {showBalance ? formatIDR(wallet.balance) : 'Rp •••••••'}
-              </div>
-
-              <div className="lg-balance-actions">
-                <button
-                  type="button"
-                  className="lg-quick-btn"
-                  disabled={submittingTx}
-                  onClick={() => setTopUpOpen(true)}
-                >
-                  Top-Up
-                </button>
-                <button
-                  type="button"
-                  className="lg-quick-btn"
-                  disabled={submittingTx}
-                  onClick={() => setTransferOpen(true)}
-                >
-                  Transfer
-                </button>
-              </div>
-            </section>
-
-            <section className="lg-surface">
-              <div className="lg-section-head">
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Layanan Populer</div>
-                <button
-                  type="button"
-                  className="lg-link-btn"
-                  onClick={() => {
-                    setPaymentSeed(null);
-                    setPaymentsSubOpen(true);
-                    navigateTab('payments');
-                  }}
-                >
-                  Lihat Semua ›
-                </button>
-              </div>
-              <div className="lg-service-grid">
-                {HOME_SHORTCUTS.map((svc) => (
-                  <button
-                    key={svc.id}
-                    type="button"
-                    className="lg-service-item"
-                    onClick={() => {
-                      setPaymentSeed(`ppob:${svc.id}`);
-                      setPaymentsSubOpen(true);
-                      navigateTab('payments');
-                    }}
-                  >
-                    <div className="lg-service-icon">{svc.badge}</div>
-                    <span>{svc.label}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="lg-surface">
-              <div className="lg-section-head">
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Transaksi Terakhir</div>
-                <button type="button" className="lg-link-btn" onClick={() => navigateTab('history')}>
-                  Riwayat ›
-                </button>
-              </div>
-              {transactions.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--lg-muted)' }}>Belum ada transaksi.</div>
-              ) : (
-                transactions.slice(0, 4).map((tx) => (
-                  <div
-                    key={tx.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '10px 0',
-                      borderBottom: '1px solid var(--lg-hairline)',
-                      fontSize: 14,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{tx.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{tx.counterparty}</div>
-                    </div>
-                    <div style={{ fontWeight: 700, color: tx.amount >= 0 ? 'var(--lg-teal)' : 'var(--lg-text)' }}>
-                      {tx.amount >= 0 ? `+${formatIDR(tx.amount)}` : `-${formatIDR(Math.abs(tx.amount))}`}
-                    </div>
-                  </div>
-                ))
-              )}
-            </section>
-          </div>
+          <HomeView
+            wallet={wallet}
+            transactions={transactions}
+            onOpenTopUp={() => setTopUpOpen(true)}
+            onOpenTransfer={() => setTransferOpen(true)}
+            onOpenService={(svcId) => {
+              if (svcId === 'all') {
+                setPaymentSeed(null);
+              } else if (svcId === 'dana' || svcId === 'gopay') {
+                setPaymentSeed(`ewallet:${svcId}`);
+              } else if (svcId === 'game') {
+                setPaymentSeed('game:ff');
+              } else {
+                setPaymentSeed(`ppob:${svcId}`);
+              }
+              setPaymentsSubOpen(true);
+              navigateTab('payments');
+            }}
+            onOpenHistory={() => navigateTab('history')}
+            onSelectTx={() => navigateTab('history')}
+          />
         )}
 
         {activeTab === 'history' && (
@@ -624,8 +515,10 @@ export default function App() {
 
       <TopUpModal
         open={topUpOpen}
+        balance={wallet.balance}
         walletId={wallet.walletId}
         onClose={() => setTopUpOpen(false)}
+        onConfirm={handleConfirmTopUp}
         onConfirmPaid={handleConfirmTopUp}
       />
 

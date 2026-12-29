@@ -14,54 +14,12 @@ function formatDateID(iso) {
   });
 }
 
-export default function ReceiptModal({
-  receipt,
-  onClose,
-  onViewHistory,
-  onRepeat,
-  onNotice,
-}) {
+export default function ReceiptModal({ receipt, onClose }) {
   if (!receipt || typeof document === 'undefined') return null;
 
   const absAmount = Math.abs(Number(receipt.amount || 0));
   const adminFee = Number(receipt.adminFee || 0);
-  const methodLabel =
-    receipt.authMethod === 'qris' ? 'QRIS' : 'Transfer';
-
-  async function handleCopyRef() {
-    try {
-      await navigator.clipboard?.writeText(receipt.id);
-      onNotice?.(`Ref ${receipt.id} disalin`);
-    } catch {
-      onNotice?.(`Ref: ${receipt.id}`);
-    }
-  }
-
-  async function handleShare() {
-    const text = [
-      'VersePay • Transaksi Berhasil',
-      `Nominal: ${formatIDR(absAmount)}`,
-      `Layanan: ${receipt.note || 'Transfer Saldo'}`,
-      `Tujuan: ${receipt.recipient || 'VersePay'}`,
-      `Metode: ${methodLabel}`,
-      `Ref: ${receipt.id}`,
-    ].join('\n');
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ title: 'Struk VersePay', text });
-        return;
-      } catch {
-        // Fallback ke clipboard
-      }
-    }
-    try {
-      await navigator.clipboard?.writeText(text);
-      onNotice?.('Struk disalin');
-    } catch {
-      onNotice?.('Struk siap dibagikan');
-    }
-  }
+  const methodLabel = receipt.authMethod === 'qris' ? 'QRIS' : 'Transfer';
 
   return createPortal(
     <div
@@ -114,46 +72,6 @@ export default function ReceiptModal({
             <span style={{ color: 'var(--lg-muted)' }}>Metode</span>
             <strong>{methodLabel}</strong>
           </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button type="button" className="lg-btn-secondary" onClick={handleShare}>
-            Bagikan Struk
-          </button>
-          <button type="button" className="lg-btn-secondary" onClick={handleCopyRef}>
-            Salin Ref
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button
-            type="button"
-            className="lg-btn-secondary"
-            onClick={() => {
-              onClose?.();
-              onViewHistory?.();
-            }}
-          >
-            Lihat Riwayat
-          </button>
-          <button
-            type="button"
-            className="lg-btn-primary"
-            onClick={() => {
-              const target = receipt;
-              onClose?.();
-              onRepeat?.({
-                recipient: target.recipient,
-                amount: absAmount,
-                baseAmount: Math.max(0, absAmount - adminFee),
-                adminFee,
-                note: target.note || 'Transfer Saldo',
-                source: 'transfer',
-              });
-            }}
-          >
-            Transaksi Lagi
-          </button>
         </div>
 
         <button type="button" className="lg-btn-primary" onClick={onClose}>

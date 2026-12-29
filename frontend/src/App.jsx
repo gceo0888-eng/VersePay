@@ -7,6 +7,7 @@ import QrisView from './components/QrisView';
 import HistoryView from './components/HistoryView';
 import TopUpModal from './components/TopUpModal';
 import TransferModal from './components/TransferModal';
+import ConfirmTxModal from './components/ConfirmTxModal';
 import RollingBalanceCounter from './components/RollingBalanceCounter';
 import SecurityPinModal from './components/SecurityPinModal';
 import ReceiptModal from './components/ReceiptModal';
@@ -35,6 +36,13 @@ function readTabFromHash() {
   return match ? match[1] : 'home';
 }
 
+function createIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `vp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export default function App() {
   const [demoState, setDemoState] = useState(() => loadDemoState());
   const [activeTab, setActiveTab] = useState(() => readTabFromHash());
@@ -42,13 +50,16 @@ export default function App() {
   const [showBalance, setShowBalance] = useState(true);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [confirmTx, setConfirmTx] = useState(null);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
   const [unlockPromptOpen, setUnlockPromptOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
+  const [submittingTx, setSubmittingTx] = useState(false);
 
   const toastTimerRef = useRef(null);
   const wasHiddenRef = useRef(false);
+  const inFlightKeysRef = useRef(new Set());
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
 
@@ -107,6 +118,10 @@ export default function App() {
         setPendingSecurityTx(null);
         return;
       }
+      if (confirmTx) {
+        setConfirmTx(null);
+        return;
+      }
       if (transferOpen) {
         setTransferOpen(false);
         return;
@@ -121,7 +136,7 @@ export default function App() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [receipt, pendingSecurityTx, transferOpen, topUpOpen]);
+  }, [receipt, pendingSecurityTx, confirmTx, transferOpen, topUpOpen]);
 
   useEffect(() => {
     let active = true;
@@ -161,30 +176,44 @@ export default function App() {
       return;
     }
 
+    const key = createIdempotencyKey();
+    if (inFlightKeysRef.current.has(key)) return;
+    inFlightKeysRef.current.add(key);
+    setSubmittingTx(true);
+
     try {
-      await api.post('/api/transactions/send', {
+      try {
+        await api.post(
+          '/api/transactions/send',
+          {
+            amount,
+            type: 'TOP_UP',
+            recipient: 'QRIS Top-Up',
+            note: 'Top-Up Saldo',
+          },
+          { headers: { 'Idempotency-Key': key } }
+        );
+      } catch {
+        // Fallback ke ledger lokal
+      }
+
+      const res = applyDemoTransaction(demoState, {
         amount,
         type: 'TOP_UP',
         recipient: 'QRIS Top-Up',
         note: 'Top-Up Saldo',
+        authMethod: 'qris',
       });
-    } catch {
-      // Fallback ke ledger lokal
-    }
 
-    const res = applyDemoTransaction(demoState, {
-      amount,
-      type: 'TOP_UP',
-      recipient: 'QRIS Top-Up',
-      note: 'Top-Up Saldo',
-      authMethod: 'qris',
-    });
-
-    if (res.ok) {
-      setDemoState(res.state);
-      showToast(`Top-Up ${formatIDR(amount)} berhasil`);
-    } else {
-      showToast(res.message);
+      if (res.ok) {
+        setDemoState(res.state);
+        showToast(`Top-Up ${formatIDR(amount)} berhasil`);
+      } else {
+        showToast(res.message);
+      }
+    } finally {
+      inFlightKeysRef.current.delete(key);
+      setSubmittingTx(false);
     }
   }
 
@@ -198,7 +227,8 @@ export default function App() {
       showToast('Saldo tidak mencukupi.');
       return;
     }
-    setPendingSecurityTx({
+    setConfirmTx({
+      idempotencyKey: createIdempotencyKey(),
       recipient: tx.recipient,
       amount: numericAmount,
       baseAmount: Number(tx.baseAmount ?? numericAmount),
@@ -206,6 +236,11 @@ export default function App() {
       note: tx.note || 'Transaksi Keluar',
       source: tx.source || 'payments',
     });
+  }
+
+  function handleProceedToPin(draftTx) {
+    setConfirmTx(null);
+    setPendingSecurityTx(draftTx);
   }
 
   async function handleSecurityVerified(tx, authMethod) {
@@ -217,45 +252,62 @@ export default function App() {
       return;
     }
 
-    let apiTxId = '';
+    const key = tx?.idempotencyKey || createIdempotencyKey();
+    if (inFlightKeysRef.current.has(key)) {
+      showToast('Transaksi sedang diproses...');
+      return;
+    }
+    inFlightKeysRef.current.add(key);
+    setSubmittingTx(true);
+
     try {
-      const apiRes = await api.post('/api/transactions/send', {
+      let apiTxId = '';
+      try {
+        const apiRes = await api.post(
+          '/api/transactions/send',
+          {
+            amount: -Math.abs(Number(tx.amount)),
+            adminFee: Number(tx.adminFee || 0),
+            recipient: tx.recipient,
+            note: tx.note,
+            authMethod,
+          },
+          { headers: { 'Idempotency-Key': key } }
+        );
+        apiTxId = apiRes?.data?.transaction?.id || '';
+      } catch {
+        // Fallback ke ledger lokal
+      }
+
+      const res = applyDemoTransaction(demoState, {
         amount: -Math.abs(Number(tx.amount)),
         adminFee: Number(tx.adminFee || 0),
         recipient: tx.recipient,
         note: tx.note,
+        category: tx.source,
         authMethod,
       });
-      apiTxId = apiRes?.data?.transaction?.id || '';
-    } catch {
-      // Fallback ke ledger lokal
+
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+
+      setDemoState(res.state);
+      showToast(`${tx.note} ke ${tx.recipient} berhasil`);
+      setReceipt({
+        id: apiTxId || res.transaction.id,
+        recipient: tx.recipient,
+        amount: Number(tx.amount),
+        adminFee: Number(tx.adminFee || 0),
+        note: tx.note,
+        authMethod,
+        createdAt: res.transaction.createdAt,
+      });
+    } finally {
+      inFlightKeysRef.current.delete(key);
+      setSubmittingTx(false);
     }
-
-    const res = applyDemoTransaction(demoState, {
-      amount: -Math.abs(Number(tx.amount)),
-      adminFee: Number(tx.adminFee || 0),
-      recipient: tx.recipient,
-      note: tx.note,
-      category: tx.source,
-      authMethod,
-    });
-
-    if (!res.ok) {
-      showToast(res.message);
-      return;
-    }
-
-    setDemoState(res.state);
-    showToast(`${tx.note} ke ${tx.recipient} berhasil`);
-    setReceipt({
-      id: apiTxId || res.transaction.id,
-      recipient: tx.recipient,
-      amount: Number(tx.amount),
-      adminFee: Number(tx.adminFee || 0),
-      note: tx.note,
-      authMethod,
-      createdAt: res.transaction.createdAt,
-    });
   }
 
   async function handleGenerateQr(amount) {
@@ -389,10 +441,20 @@ export default function App() {
               </div>
 
               <div className="lg-balance-actions">
-                <button type="button" className="lg-quick-btn" onClick={() => setTopUpOpen(true)}>
+                <button
+                  type="button"
+                  className="lg-quick-btn"
+                  disabled={submittingTx}
+                  onClick={() => setTopUpOpen(true)}
+                >
                   Top-Up
                 </button>
-                <button type="button" className="lg-quick-btn" onClick={() => setTransferOpen(true)}>
+                <button
+                  type="button"
+                  className="lg-quick-btn"
+                  disabled={submittingTx}
+                  onClick={() => setTransferOpen(true)}
+                >
                   Transfer
                 </button>
               </div>
@@ -535,6 +597,15 @@ export default function App() {
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
         onRequestSecurity={handleRequestSecurity}
+      />
+
+      <ConfirmTxModal
+        open={Boolean(confirmTx)}
+        draftTx={confirmTx}
+        currentBalance={wallet.balance}
+        submitting={submittingTx}
+        onClose={() => setConfirmTx(null)}
+        onConfirm={handleProceedToPin}
       />
 
       <SecurityPinModal

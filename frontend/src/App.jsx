@@ -43,10 +43,12 @@ export default function App() {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
+  const [unlockPromptOpen, setUnlockPromptOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
 
   const toastTimerRef = useRef(null);
+  const wasHiddenRef = useRef(false);
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
 
@@ -64,6 +66,25 @@ export default function App() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    function handleVisibility() {
+      if (document.visibilityState === 'hidden') {
+        wasHiddenRef.current = true;
+      } else if (
+        document.visibilityState === 'visible' &&
+        wasHiddenRef.current &&
+        demoState.loggedIn &&
+        demoState.autoLockEnabled
+      ) {
+        wasHiddenRef.current = false;
+        setUnlockPromptOpen(true);
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [demoState.loggedIn, demoState.autoLockEnabled]);
 
   function navigateTab(nextTab, { pushHistory = true } = {}) {
     setActiveTab(nextTab);
@@ -190,6 +211,12 @@ export default function App() {
   async function handleSecurityVerified(tx, authMethod) {
     setPendingSecurityTx(null);
 
+    if (tx?.isUnlock) {
+      setUnlockPromptOpen(false);
+      showToast('Sesi VersePay dibuka kembali');
+      return;
+    }
+
     let apiTxId = '';
     try {
       const apiRes = await api.post('/api/transactions/send', {
@@ -293,17 +320,22 @@ export default function App() {
           <LandingAuthView
             wallet={wallet}
             savedPin={demoState.pin}
+            registeredPhones={demoState.registeredPhones}
             onCompleteAuth={({ mode, phone, pin }) => {
-              updateDemoField((prev) => ({
-                ...prev,
-                loggedIn: true,
-                pin,
-                wallet: {
-                  ...prev.wallet,
-                  phone,
-                  owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
-                },
-              }));
+              updateDemoField((prev) => {
+                const phones = Array.from(new Set([...(prev.registeredPhones || []), phone]));
+                return {
+                  ...prev,
+                  loggedIn: true,
+                  pin,
+                  registeredPhones: phones,
+                  wallet: {
+                    ...prev.wallet,
+                    phone,
+                    owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
+                  },
+                };
+              });
               navigateTab('home');
               showToast(mode === 'register' ? 'Akun VersePay berhasil didaftarkan' : 'Login VersePay berhasil');
             }}
@@ -506,11 +538,29 @@ export default function App() {
       />
 
       <SecurityPinModal
-        open={Boolean(pendingSecurityTx)}
-        pendingTx={pendingSecurityTx}
+        open={Boolean(pendingSecurityTx) || unlockPromptOpen}
+        pendingTx={
+          pendingSecurityTx ||
+          (unlockPromptOpen
+            ? {
+                isUnlock: true,
+                recipient: wallet.owner,
+                amount: 0,
+                note: 'Buka Kunci Aplikasi',
+              }
+            : null)
+        }
         expectedPin={demoState.pin}
         biometricEnabled={demoState.biometricEnabled}
-        onClose={() => setPendingSecurityTx(null)}
+        onClose={() => {
+          if (unlockPromptOpen) {
+            setUnlockPromptOpen(false);
+            updateDemoField((prev) => ({ ...prev, loggedIn: false }));
+            showToast('Sesi dikunci. Silakan login kembali.');
+          } else {
+            setPendingSecurityTx(null);
+          }
+        }}
         onVerified={handleSecurityVerified}
       />
 

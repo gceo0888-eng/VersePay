@@ -33,14 +33,13 @@ export default function TransferModal({ open, onClose, onRequestSecurity }) {
     e.preventDefault();
     const cleanRecipient = recipient.trim();
     if (!cleanRecipient) {
-      setErrorMsg('Masukkan nomor HP tujuan / penerima.');
+      setErrorMsg('Masukkan nomor HP atau ID penerima.');
       return;
     }
     if (numericAmount <= 0) {
       setErrorMsg('Masukkan nominal transfer yang valid.');
       return;
     }
-
     setErrorMsg('');
     onRequestSecurity?.({
       recipient: cleanRecipient,
@@ -68,7 +67,6 @@ export default function TransferModal({ open, onClose, onRequestSecurity }) {
         style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       >
         <div className="lg-sheet-handle" />
-
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontSize: 18, fontWeight: 800 }}>Transfer Saldo</div>
           <button type="button" className="lg-link-btn" onClick={onClose}>

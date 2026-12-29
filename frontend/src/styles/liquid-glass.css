@@ -941,12 +941,31 @@ body {
   font-weight: 700;
 }
 
+.vp-ref-balance-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .vp-ref-balance-value {
   font-size: 22px;
   font-weight: 900;
   color: var(--lg-blue);
-  margin-top: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+.vp-eye-btn {
+  border: 0;
+  background: rgba(0, 102, 227, 0.1);
+  color: var(--lg-blue);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .vp-ref-topup-btn {

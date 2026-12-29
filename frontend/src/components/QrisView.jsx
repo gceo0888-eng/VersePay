@@ -173,17 +173,16 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
           </div>
 
           {isDynamic ? (
-            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ fontWeight: 900, fontSize: 24, color: 'var(--lg-blue)', fontVariantNumeric: 'tabular-nums' }}>
-                {formatIDR(dynamicAmount)}
-              </div>
-              <button
-                type="button"
-                className="lg-link-btn"
-                onClick={handleResetStatic}
-              >
-                Kembali ke QRIS Statis
-              </button>
+            <div
+              style={{
+                fontWeight: 900,
+                fontSize: 26,
+                color: 'var(--lg-blue)',
+                fontVariantNumeric: 'tabular-nums',
+                textAlign: 'center',
+              }}
+            >
+              {formatIDR(dynamicAmount)}
             </div>
           ) : (
             <div style={{ textAlign: 'center' }}>
@@ -209,6 +208,17 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
               Buat
             </button>
           </div>
+
+          {isDynamic && (
+            <button
+              type="button"
+              className="lg-btn-secondary"
+              style={{ width: '100%' }}
+              onClick={handleResetStatic}
+            >
+              Kembali ke QRIS Statis
+            </button>
+          )}
         </section>
       ) : (
         <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -245,3 +255,4 @@ export default function QrisView({ wallet, onGenerateQr, onScanPay }) {
     </div>
   );
 }
+ 

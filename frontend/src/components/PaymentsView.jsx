@@ -6,19 +6,16 @@ const CATEGORIES = [
     id: 'ppob',
     label: 'PPOB',
     subtitle: 'Pulsa, paket data, listrik, internet & air',
-    badge: 'PP',
   },
   {
     id: 'ewallet',
     label: 'E-Wallet',
     subtitle: 'Top-up saldo dompet digital instan',
-    badge: 'EW',
   },
   {
     id: 'game',
     label: 'Game & Voucher',
     subtitle: 'Diamond & voucher game langsung masuk',
-    badge: 'GM',
   },
 ];
 
@@ -144,6 +141,45 @@ const SERVICES = [
   },
 ];
 
+function CategoryVectorIcon({ categoryId }) {
+  const props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    width: 18,
+    height: 18,
+    'aria-hidden': 'true',
+  };
+
+  if (categoryId === 'ewallet') {
+    return (
+      <svg {...props}>
+        <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        <rect x="13" y="10" width="8" height="5" rx="1.5" />
+      </svg>
+    );
+  }
+
+  if (categoryId === 'game') {
+    return (
+      <svg {...props}>
+        <rect x="2.5" y="6.5" width="19" height="11" rx="4" />
+        <path d="M7.5 12h3M9 10.5v3" />
+        <circle cx="16" cy="12" r="1.2" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...props}>
+      <path d="M13 2 4.5 13.5H12l-1 8.5 8.5-11.5H12z" />
+    </svg>
+  );
+}
+
 function parseSeed(seed) {
   if (!seed) return { level: 'categories', category: 'ppob', serviceId: 'ppob:pulsa' };
   const exact = SERVICES.find((s) => s.id === seed);
@@ -169,7 +205,7 @@ export default function PaymentsView({
   onSubMenuChange,
 }) {
   const initial = useMemo(() => parseSeed(initialService), [initialService]);
-  const [level, setLevel] = useState(initial.level); // 'categories' | 'services' | 'packages'
+  const [level, setLevel] = useState(initial.level);
   const [selectedCategory, setSelectedCategory] = useState(initial.category);
   const [selectedServiceId, setSelectedServiceId] = useState(initial.serviceId);
   const [customerId, setCustomerId] = useState('');
@@ -294,7 +330,9 @@ export default function PaymentsView({
               onClick={() => handleSelectCategory(cat.id)}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="lg-service-icon">{cat.badge}</span>
+                <span className="lg-service-icon">
+                  <CategoryVectorIcon categoryId={cat.id} />
+                </span>
                 <div>
                   <div style={{ fontWeight: 800 }}>{cat.label}</div>
                   <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>{cat.subtitle}</div>
@@ -402,6 +440,7 @@ export default function PaymentsView({
                       </span>
                     </div>
                     <span
+                      className="whitespace-nowrap"
                       style={{
                         fontSize: 13.5,
                         fontWeight: 800,

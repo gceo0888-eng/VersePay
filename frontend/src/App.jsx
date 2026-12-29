@@ -53,6 +53,8 @@ export default function App() {
   const [confirmTx, setConfirmTx] = useState(null);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
   const [historyDetailOpen, setHistoryDetailOpen] = useState(false);
+  const [paymentsSubOpen, setPaymentsSubOpen] = useState(false);
+  const [domModalOpen, setDomModalOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
   const [submittingTx, setSubmittingTx] = useState(false);
@@ -62,13 +64,19 @@ export default function App() {
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
 
-  const hasOverlayOpen =
+  const hasModalOpen =
     topUpOpen ||
     transferOpen ||
     Boolean(confirmTx) ||
     Boolean(pendingSecurityTx) ||
     Boolean(receipt) ||
-    historyDetailOpen;
+    domModalOpen;
+
+  const hideNav =
+    !demoState.loggedIn ||
+    hasModalOpen ||
+    historyDetailOpen ||
+    paymentsSubOpen;
 
   function showToast(message) {
     if (!message) return;
@@ -85,16 +93,42 @@ export default function App() {
     };
   }, []);
 
+  // Deteksi dialog/sheet internal (mis. Logout, Ubah PIN, KYC di ProfileView)
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
-    document.body.classList.toggle('vp-hide-nav', !demoState.loggedIn || hasOverlayOpen);
+
+    const checkDomOverlays = () => {
+      const hasDialog = Boolean(
+        document.querySelector('[role="dialog"], .lg-sheet-backdrop, .lg-modal-backdrop')
+      );
+      setDomModalOpen(hasDialog);
+    };
+
+    checkDomOverlays();
+    const observer = new MutationObserver(checkDomOverlays);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'open', 'aria-modal'],
+    });
+
+    return () => observer.disconnect();
+  }, [activeTab, demoState.loggedIn]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    document.documentElement.classList.toggle('vp-overlay-open', hideNav);
+    document.body.classList.toggle('vp-hide-nav', hideNav);
     return () => {
+      document.documentElement.classList.remove('vp-overlay-open');
       document.body.classList.remove('vp-hide-nav');
     };
-  }, [demoState.loggedIn, hasOverlayOpen]);
+  }, [hideNav]);
 
   function navigateTab(nextTab, { pushHistory = true } = {}) {
     setHistoryDetailOpen(false);
+    setPaymentsSubOpen(false);
     setActiveTab(nextTab);
     if (typeof window !== 'undefined' && pushHistory) {
       const nextHash = `#vp-tab=${nextTab}`;
@@ -128,6 +162,7 @@ export default function App() {
         return;
       }
       setHistoryDetailOpen(false);
+      setPaymentsSubOpen(false);
       const hashTab = readTabFromHash();
       setActiveTab(hashTab);
     }
@@ -460,6 +495,7 @@ export default function App() {
                   className="lg-link-btn"
                   onClick={() => {
                     setPaymentSeed(null);
+                    setPaymentsSubOpen(true);
                     navigateTab('payments');
                   }}
                 >
@@ -474,6 +510,7 @@ export default function App() {
                     className="lg-service-item"
                     onClick={() => {
                       setPaymentSeed(`ppob:${svc.id}`);
+                      setPaymentsSubOpen(true);
                       navigateTab('payments');
                     }}
                   >
@@ -537,7 +574,11 @@ export default function App() {
         )}
 
         {activeTab === 'payments' && (
-          <PaymentsView initialService={paymentSeed} onPayService={handleRequestSecurity} />
+          <PaymentsView
+            initialService={paymentSeed}
+            onPayService={handleRequestSecurity}
+            onSubMenuChange={setPaymentsSubOpen}
+          />
         )}
 
         {activeTab === 'profile' && (
@@ -571,6 +612,7 @@ export default function App() {
               }}
               onLogout={() => {
                 setHistoryDetailOpen(false);
+                setPaymentsSubOpen(false);
                 setTopUpOpen(false);
                 setTransferOpen(false);
                 setConfirmTx(null);
@@ -624,7 +666,7 @@ export default function App() {
         onNotice={showToast}
       />
 
-      {!hasOverlayOpen && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}
+      {!hideNav && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}
     </div>
   );
 }

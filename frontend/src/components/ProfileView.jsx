@@ -5,6 +5,7 @@ import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
 
 const PERMANENT_ACCOUNT_ID = 'VP-8820-9012';
 const LOCK_STORAGE_KEY = 'versepay_kyc_lock_v1';
+const HIDE_BALANCE_KEY = 'versepay_hide_balance_v1';
 
 function normalizePhone(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
@@ -34,6 +35,15 @@ function writePersistedLock(phoneKey, payload) {
     window.localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
     // Abaikan jika storage penuh atau diblokir
+  }
+}
+
+function readLocalHideBalance() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -86,6 +96,26 @@ function LockIcon() {
     >
       <rect x="4" y="11" width="16" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+function EyeIcon({ hidden }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="17"
+      height="17"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+      {hidden && <path d="M4 20 20 4" />}
     </svg>
   );
 }
@@ -264,6 +294,8 @@ export default function ProfileView({
   biometricEnabled = true,
   notificationsEnabled = true,
   language = 'id',
+  hideBalance: hideBalanceProp,
+  onToggleHideBalance,
   onUpdateProfile,
   onChangePin,
   onToggleBiometric,
@@ -276,10 +308,14 @@ export default function ProfileView({
 }) {
   const [subPage, setSubPage] = useState('main');
   const [activeModal, setActiveModal] = useState(null);
+  const [localHideBalance, setLocalHideBalance] = useState(readLocalHideBalance);
+
+  const isBalanceHidden =
+    typeof hideBalanceProp === 'boolean' ? hideBalanceProp : localHideBalance;
 
   const normalizedPhone = normalizePhone(wallet?.phone);
   const accountId = wallet?.walletId || PERMANENT_ACCOUNT_ID;
-  const savedName = wallet?.owner || 'Pengguna 7891';
+  const savedName = wallet?.owner || 'Vanz';
 
   const persistedLock = useMemo(
     () => readPersistedLock(normalizedPhone),
@@ -309,7 +345,7 @@ export default function ProfileView({
   const qrMatrix = useMemo(() => buildQrMatrix(permanentQrisPayload), [permanentQrisPayload]);
 
   useEffect(() => {
-    setOwnerDraft(wallet?.owner || 'Pengguna 7891');
+    setOwnerDraft(wallet?.owner || 'Vanz');
   }, [wallet?.owner]);
 
   useEffect(() => {
@@ -329,6 +365,20 @@ export default function ProfileView({
     return () => onSubMenuChange?.(false);
   }, [subPage, onSubMenuChange]);
 
+  function handleToggleBalanceVisibility() {
+    if (typeof onToggleHideBalance === 'function') {
+      onToggleHideBalance();
+      return;
+    }
+    const next = !localHideBalance;
+    setLocalHideBalance(next);
+    try {
+      window.localStorage.setItem(HIDE_BALANCE_KEY, next ? '1' : '0');
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+  }
+
   function handlePickAvatar(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -343,7 +393,11 @@ export default function ProfileView({
         locked: isDemographicsLocked,
         avatarUrl: dataUrl,
       });
-      onUpdateProfile?.({ owner: ownerDraft.trim() || savedName, phone: normalizedPhone, avatarUrl: dataUrl });
+      onUpdateProfile?.({
+        owner: ownerDraft.trim() || savedName,
+        phone: normalizedPhone,
+        avatarUrl: dataUrl,
+      });
       onNotice?.('Foto profil diperbarui');
     };
     reader.readAsDataURL(file);
@@ -351,7 +405,7 @@ export default function ProfileView({
 
   function handleSaveInfo(e) {
     e.preventDefault();
-    const cleanOwner = ownerDraft.trim() || 'Pengguna VersePay';
+    const cleanOwner = ownerDraft.trim() || 'Vanz';
     const shouldLockNow = Boolean(birthDate.trim());
     const nextLocked = isDemographicsLocked || shouldLockNow;
 
@@ -424,6 +478,55 @@ export default function ProfileView({
     } catch {
       onNotice?.(`ID: ${accountId}`);
     }
+  }
+
+  function handleSaveQrImage() {
+    if (typeof document === 'undefined') return;
+    const cellPx = 14;
+    const pad = 28;
+    const sizePx = qrMatrix.size * cellPx + pad * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = sizePx;
+    canvas.height = sizePx + 74;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    qrMatrix.cells.forEach((dark, idx) => {
+      if (!dark) return;
+      const r = Math.floor(idx / qrMatrix.size);
+      const c = idx % qrMatrix.size;
+      ctx.fillStyle = '#0b1324';
+      ctx.fillRect(pad + c * cellPx, pad + r * cellPx, cellPx, cellPx);
+    });
+
+    const badgeSize = 54;
+    const badgeX = (sizePx - badgeSize) / 2;
+    const badgeY = (sizePx - badgeSize) / 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(badgeX - 4, badgeY - 4, badgeSize + 8, badgeSize + 8);
+    ctx.fillStyle = '#0066e3';
+    ctx.fillRect(badgeX, badgeY, badgeSize, badgeSize);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VP', sizePx / 2, sizePx / 2 + 1);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(savedName, sizePx / 2, sizePx + 24);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 14px sans-serif';
+    ctx.fillText(`${accountId} • ${normalizedPhone}`, sizePx / 2, sizePx + 50);
+
+    const link = document.createElement('a');
+    link.download = `VersePay-QRIS-${accountId}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    onNotice?.('Gambar QRIS disimpan');
   }
 
   if (subPage === 'info') {
@@ -566,8 +669,18 @@ export default function ProfileView({
         <div className="vp-ref-balance-card">
           <div>
             <div className="vp-ref-balance-label">Saldo Anda</div>
-            <div className="vp-ref-balance-value whitespace-nowrap">
-              {formatIDR(Number(wallet?.balance || 0))}
+            <div className="vp-ref-balance-row">
+              <span className="vp-ref-balance-value whitespace-nowrap">
+                {isBalanceHidden ? 'Rp •••••••' : formatIDR(Number(wallet?.balance || 0))}
+              </span>
+              <button
+                type="button"
+                className="vp-eye-btn"
+                aria-label={isBalanceHidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+                onClick={handleToggleBalanceVisibility}
+              >
+                <EyeIcon hidden={isBalanceHidden} />
+              </button>
             </div>
           </div>
           <button
@@ -757,10 +870,9 @@ export default function ProfileView({
         onClose={() => setActiveModal(null)}
       >
         <div className="vp-qris-card">
+          <div className="vp-qr-id-box">{accountId}</div>
           <div className="vp-qris-merchant">{savedName}</div>
-          <div className="vp-qris-meta">
-            {accountId} • {normalizedPhone}
-          </div>
+          <div className="vp-qris-meta">{normalizedPhone}</div>
           <div className="lg-qr-frame">
             <div
               style={{
@@ -785,9 +897,14 @@ export default function ProfileView({
             <div className="lg-qr-center-badge">VP</div>
           </div>
           <div className="vp-qris-payload">{permanentQrisPayload}</div>
-          <button type="button" className="lg-btn-primary" style={{ width: '100%' }} onClick={handleCopyAccountId}>
-            Salin ID {accountId}
-          </button>
+          <div className="vp-modal-actions-2" style={{ width: '100%' }}>
+            <button type="button" className="lg-btn-secondary" onClick={handleSaveQrImage}>
+              Simpan Gambar QR
+            </button>
+            <button type="button" className="lg-btn-primary" onClick={handleCopyAccountId}>
+              Salin ID
+            </button>
+          </div>
         </div>
       </ProfileModal>
 

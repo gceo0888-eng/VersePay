@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import api from './api/axios';
 import LiquidGlassNav from './components/LiquidGlassNav';
 import ProfileView from './components/ProfileView';
@@ -29,9 +29,15 @@ const HOME_SHORTCUTS = [
   { id: 'pdam', label: 'Air PDAM', badge: 'H2O' },
 ];
 
+function readTabFromHash() {
+  if (typeof window === 'undefined') return 'home';
+  const match = window.location.hash.match(/vp-tab=(home|history|qris|payments|profile)/);
+  return match ? match[1] : 'home';
+}
+
 export default function App() {
   const [demoState, setDemoState] = useState(() => loadDemoState());
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() => readTabFromHash());
   const [paymentSeed, setPaymentSeed] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -40,8 +46,61 @@ export default function App() {
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
 
+  const toastTimerRef = useRef(null);
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
+
+  function showToast(message) {
+    if (!message) return;
+    setNotice(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setNotice('');
+    }, 2800);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  function navigateTab(nextTab, { pushHistory = true } = {}) {
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined' && pushHistory) {
+      const nextHash = `#vp-tab=${nextTab}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ vpTab: nextTab }, '', nextHash);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    function handlePopState() {
+      if (receipt) {
+        setReceipt(null);
+        return;
+      }
+      if (pendingSecurityTx) {
+        setPendingSecurityTx(null);
+        return;
+      }
+      if (transferOpen) {
+        setTransferOpen(false);
+        return;
+      }
+      if (topUpOpen) {
+        setTopUpOpen(false);
+        return;
+      }
+      const hashTab = readTabFromHash();
+      setActiveTab(hashTab);
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [receipt, pendingSecurityTx, transferOpen, topUpOpen]);
 
   useEffect(() => {
     let active = true;
@@ -77,7 +136,7 @@ export default function App() {
   async function handleConfirmTopUp(val) {
     const amount = Number(val || 0);
     if (amount <= 0) {
-      setNotice('Nominal Top-Up tidak valid.');
+      showToast('Nominal Top-Up tidak valid.');
       return;
     }
 
@@ -102,20 +161,20 @@ export default function App() {
 
     if (res.ok) {
       setDemoState(res.state);
-      setNotice(`Top-Up ${formatIDR(amount)} berhasil`);
+      showToast(`Top-Up ${formatIDR(amount)} berhasil`);
     } else {
-      setNotice(res.message);
+      showToast(res.message);
     }
   }
 
   function handleRequestSecurity(tx) {
     const numericAmount = Number(tx?.amount || 0);
     if (numericAmount <= 0) {
-      setNotice('Nominal transaksi tidak valid.');
+      showToast('Nominal transaksi tidak valid.');
       return;
     }
     if (Number(wallet.balance || 0) < numericAmount) {
-      setNotice('Saldo tidak mencukupi.');
+      showToast('Saldo tidak mencukupi.');
       return;
     }
     setPendingSecurityTx({
@@ -155,12 +214,12 @@ export default function App() {
     });
 
     if (!res.ok) {
-      setNotice(res.message);
+      showToast(res.message);
       return;
     }
 
     setDemoState(res.state);
-    setNotice(`${tx.note} ke ${tx.recipient} berhasil`);
+    showToast(`${tx.note} ke ${tx.recipient} berhasil`);
     setReceipt({
       id: apiTxId || res.transaction.id,
       recipient: tx.recipient,
@@ -196,7 +255,7 @@ export default function App() {
       saveDemoState(next);
       return next;
     });
-    setNotice(val > 0 ? `QRIS dinamis ${formatIDR(val)} diperbarui` : 'QRIS statis diperbarui');
+    showToast(val > 0 ? `QRIS dinamis ${formatIDR(val)} diperbarui` : 'QRIS statis diperbarui');
   }
 
   function handleScanPay(payload) {
@@ -218,15 +277,19 @@ export default function App() {
     });
   }
 
+  const toastNode = notice ? (
+    <div className="lg-toast-wrap" role="status" aria-live="polite">
+      <button type="button" className="lg-toast" onClick={() => setNotice('')}>
+        {notice}
+      </button>
+    </div>
+  ) : null;
+
   if (!demoState.loggedIn) {
     return (
-      <div className="lg-app">
+      <div className="lg-app lg-app--auth">
+        {toastNode}
         <div className="lg-container">
-          {notice && (
-            <div className="lg-surface lg-view-enter" style={{ fontSize: 13, padding: '11px 14px' }}>
-              {notice}
-            </div>
-          )}
           <LandingAuthView
             wallet={wallet}
             savedPin={demoState.pin}
@@ -241,8 +304,8 @@ export default function App() {
                   owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
                 },
               }));
-              setActiveTab('home');
-              setNotice(mode === 'register' ? 'Akun VersePay berhasil didaftarkan' : 'Login VersePay berhasil');
+              navigateTab('home');
+              showToast(mode === 'register' ? 'Akun VersePay berhasil didaftarkan' : 'Login VersePay berhasil');
             }}
           />
         </div>
@@ -252,13 +315,8 @@ export default function App() {
 
   return (
     <div className="lg-app">
+      {toastNode}
       <div className="lg-container">
-        {notice && (
-          <div className="lg-surface lg-view-enter" style={{ fontSize: 13, padding: '11px 14px' }}>
-            {notice}
-          </div>
-        )}
-
         {activeTab === 'home' && (
           <div key="home" className="lg-view-enter">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -316,7 +374,7 @@ export default function App() {
                   className="lg-link-btn"
                   onClick={() => {
                     setPaymentSeed(null);
-                    setActiveTab('payments');
+                    navigateTab('payments');
                   }}
                 >
                   Lihat Semua ›
@@ -330,7 +388,7 @@ export default function App() {
                     className="lg-service-item"
                     onClick={() => {
                       setPaymentSeed(`ppob:${svc.id}`);
-                      setActiveTab('payments');
+                      navigateTab('payments');
                     }}
                   >
                     <div className="lg-service-icon">{svc.badge}</div>
@@ -343,7 +401,7 @@ export default function App() {
             <section className="lg-surface">
               <div className="lg-section-head">
                 <div style={{ fontWeight: 700, fontSize: 14.5 }}>Transaksi Terakhir</div>
-                <button type="button" className="lg-link-btn" onClick={() => setActiveTab('history')}>
+                <button type="button" className="lg-link-btn" onClick={() => navigateTab('history')}>
                   Riwayat ›
                 </button>
               </div>
@@ -380,7 +438,7 @@ export default function App() {
             <HistoryView
               transactions={transactions}
               onRepeatTransaction={handleRequestSecurity}
-              onNotice={setNotice}
+              onNotice={showToast}
             />
           </div>
         )}
@@ -408,11 +466,11 @@ export default function App() {
                   ...prev,
                   wallet: { ...prev.wallet, owner, phone },
                 }));
-                setNotice('Profil & KYC diperbarui');
+                showToast('Profil & KYC diperbarui');
               }}
               onChangePin={(nextPin) => {
                 updateDemoField((prev) => ({ ...prev, pin: nextPin }));
-                setNotice('PIN transaksi berhasil diubah');
+                showToast('PIN transaksi berhasil diubah');
               }}
               onToggleBiometric={(val) => {
                 updateDemoField((prev) => ({ ...prev, biometricEnabled: val }));
@@ -422,13 +480,13 @@ export default function App() {
               }}
               onChangeLanguage={(lang) => {
                 updateDemoField((prev) => ({ ...prev, language: lang }));
-                setNotice(lang === 'en' ? 'Language set to English' : 'Bahasa Indonesia aktif');
+                showToast(lang === 'en' ? 'Language set to English' : 'Bahasa Indonesia aktif');
               }}
               onLogout={() => {
                 updateDemoField((prev) => ({ ...prev, loggedIn: false }));
-                setNotice('Anda telah logout dari VersePay');
+                showToast('Anda telah logout dari VersePay');
               }}
-              onNotice={setNotice}
+              onNotice={showToast}
             />
           </div>
         )}
@@ -459,12 +517,12 @@ export default function App() {
       <ReceiptModal
         receipt={receipt}
         onClose={() => setReceipt(null)}
-        onViewHistory={() => setActiveTab('history')}
+        onViewHistory={() => navigateTab('history')}
         onRepeat={handleRequestSecurity}
-        onNotice={setNotice}
+        onNotice={showToast}
       />
 
-      <LiquidGlassNav activeTab={activeTab} onChange={setActiveTab} />
+      <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />
     </div>
   );
 }

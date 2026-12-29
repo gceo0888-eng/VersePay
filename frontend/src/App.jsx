@@ -53,6 +53,7 @@ export default function App() {
   const [confirmTx, setConfirmTx] = useState(null);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
   const [unlockPromptOpen, setUnlockPromptOpen] = useState(false);
+  const [historyDetailOpen, setHistoryDetailOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
   const [submittingTx, setSubmittingTx] = useState(false);
@@ -62,6 +63,15 @@ export default function App() {
   const inFlightKeysRef = useRef(new Set());
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
+
+  const hasOverlayOpen =
+    topUpOpen ||
+    transferOpen ||
+    Boolean(confirmTx) ||
+    Boolean(pendingSecurityTx) ||
+    unlockPromptOpen ||
+    Boolean(receipt) ||
+    historyDetailOpen;
 
   function showToast(message) {
     if (!message) return;
@@ -77,6 +87,14 @@ export default function App() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    document.body.classList.toggle('vp-hide-nav', !demoState.loggedIn || hasOverlayOpen);
+    return () => {
+      document.body.classList.remove('vp-hide-nav');
+    };
+  }, [demoState.loggedIn, hasOverlayOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -98,6 +116,7 @@ export default function App() {
   }, [demoState.loggedIn, demoState.autoLockEnabled]);
 
   function navigateTab(nextTab, { pushHistory = true } = {}) {
+    setHistoryDetailOpen(false);
     setActiveTab(nextTab);
     if (typeof window !== 'undefined' && pushHistory) {
       const nextHash = `#vp-tab=${nextTab}`;
@@ -130,6 +149,7 @@ export default function App() {
         setTopUpOpen(false);
         return;
       }
+      setHistoryDetailOpen(false);
       const hashTab = readTabFromHash();
       setActiveTab(hashTab);
     }
@@ -532,6 +552,7 @@ export default function App() {
             <HistoryView
               transactions={transactions}
               onRepeatTransaction={handleRequestSecurity}
+              onDetailVisibilityChange={setHistoryDetailOpen}
               onNotice={showToast}
             />
           </div>
@@ -577,6 +598,12 @@ export default function App() {
                 showToast(lang === 'en' ? 'Language set to English' : 'Bahasa Indonesia aktif');
               }}
               onLogout={() => {
+                setHistoryDetailOpen(false);
+                setTopUpOpen(false);
+                setTransferOpen(false);
+                setConfirmTx(null);
+                setPendingSecurityTx(null);
+                setReceipt(null);
                 updateDemoField((prev) => ({ ...prev, loggedIn: false }));
                 showToast('Anda telah logout dari VersePay');
               }}
@@ -643,7 +670,7 @@ export default function App() {
         onNotice={showToast}
       />
 
-      <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />
+      {!hasOverlayOpen && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}
     </div>
   );
 }

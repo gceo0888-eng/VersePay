@@ -1,16 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const DEMO_OTP = '1234';
+const WEAK_PINS = new Set([
+  '000000', '111111', '222222', '333333', '444444',
+  '555555', '666666', '777777', '888888', '999999',
+  '123456', '654321', '012345', '112233', '121212',
+]);
 
-export default function LandingAuthView({ wallet, savedPin = '123456', onCompleteAuth }) {
+function normalizeIdPhoneDigits(input) {
+  const digits = String(input || '').replace(/\D/g, '');
+  if (digits.startsWith('62')) return digits.slice(2);
+  if (digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
+function formatIdPhoneDisplay(digits) {
+  const clean = digits.slice(0, 13);
+  if (clean.length <= 3) return clean;
+  if (clean.length <= 7) return `${clean.slice(0, 3)}-${clean.slice(3)}`;
+  return `${clean.slice(0, 3)}-${clean.slice(3, 7)}-${clean.slice(7)}`;
+}
+
+function checkWeakPin(pin) {
+  if (!/^\d{6}$/.test(pin)) return 'PIN harus 6 digit angka.';
+  if (WEAK_PINS.has(pin)) return 'PIN terlalu mudah ditebak. Hindari angka berurutan atau sama.';
+  if (/^(\d)\1{5}$/.test(pin)) return 'PIN tidak boleh seluruhnya sama.';
+  return '';
+}
+
+export default function LandingAuthView({
+  wallet,
+  savedPin = '246810',
+  registeredPhones = ['+6281234567890'],
+  onCompleteAuth,
+}) {
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
   const [step, setStep] = useState('phone'); // 'phone' | 'otp' | 'pin' | 'confirmPin'
-  const [phone, setPhone] = useState(() => {
-    const raw = String(wallet?.phone || '').replace(/\D/g, '');
-    if (raw.startsWith('62')) return raw.slice(2);
-    if (raw.startsWith('0')) return raw.slice(1);
-    return raw;
-  });
+  const [phone, setPhone] = useState(() => normalizeIdPhoneDigits(wallet?.phone || '81234567890'));
   const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
   const [pinDigits, setPinDigits] = useState(['', '', '', '', '', '']);
   const [confirmDigits, setConfirmDigits] = useState(['', '', '', '', '', '']);
@@ -40,11 +66,17 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
     setInfo('');
   }
 
+  const normalizedPhone = `+62${phone}`;
+  const isRegistered = registeredPhones.includes(normalizedPhone);
+
   function handleSendOtp(e) {
     e.preventDefault();
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 9 || digits.length > 13) {
+    if (phone.length < 9 || phone.length > 13) {
       setError('Masukkan nomor HP aktif (9–13 digit setelah +62).');
+      return;
+    }
+    if (authMode === 'register' && isRegistered) {
+      setError('Nomor sudah terdaftar. Silakan pindah ke tab Login.');
       return;
     }
     setError('');
@@ -64,6 +96,21 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
       }
       if (next.every((d) => d !== '')) {
         setTimeout(() => onComplete?.(next.join('')), 120);
+      }
+      return next;
+    });
+  }
+
+  function handleDigitPaste(setter, refs, text, onComplete) {
+    const digits = String(text || '').replace(/\D/g, '').slice(0, refs.current.length);
+    if (!digits) return;
+    setter((prev) => {
+      const next = prev.map((_, i) => digits[i] || '');
+      if (next.every((d) => d !== '')) {
+        setTimeout(() => onComplete?.(next.join('')), 120);
+      } else {
+        const firstEmpty = next.findIndex((d) => d === '');
+        setTimeout(() => refs.current[Math.max(0, firstEmpty)]?.focus(), 10);
       }
       return next;
     });
@@ -94,16 +141,23 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
   }
 
   function handlePinValue(code) {
-    if (!/^\d{6}$/.test(code)) {
-      setError('PIN harus 6 digit angka.');
-      return;
-    }
-
+    const weakMsg = checkWeakPin(code);
     if (authMode === 'register') {
+      if (weakMsg) {
+        setError(weakMsg);
+        setPinDigits(['', '', '', '', '', '']);
+        setTimeout(() => pinRefs.current[0]?.focus(), 80);
+        return;
+      }
       setError('');
       setConfirmDigits(['', '', '', '', '', '']);
       setStep('confirmPin');
       setTimeout(() => confirmRefs.current[0]?.focus(), 140);
+      return;
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      setError('PIN harus 6 digit angka.');
       return;
     }
 
@@ -117,7 +171,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
     setError('');
     onCompleteAuth?.({
       mode: 'login',
-      phone: `+62${phone.replace(/\D/g, '')}`,
+      phone: normalizedPhone,
       pin: code,
     });
   }
@@ -133,7 +187,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
     setError('');
     onCompleteAuth?.({
       mode: 'register',
-      phone: `+62${phone.replace(/\D/g, '')}`,
+      phone: normalizedPhone,
       pin: code,
     });
   }
@@ -144,7 +198,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
     ? 'Buat akun baru dan amankan dompet digitalmu.'
     : 'Masuk untuk melanjutkan transaksi & cek saldo.';
 
-  const phoneReady = phone.replace(/\D/g, '').length >= 9;
+  const phoneReady = phone.length >= 9;
 
   return (
     <div className="lg-dana-auth lg-view-enter">
@@ -214,9 +268,15 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
                 className="lg-dana-phone-input"
                 type="tel"
                 inputMode="numeric"
-                value={phone}
+                value={formatIdPhoneDisplay(phone)}
                 onChange={(e) => {
-                  setPhone(e.target.value.replace(/\D/g, ''));
+                  setPhone(normalizeIdPhoneDigits(e.target.value));
+                  if (error) setError('');
+                }}
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const pasted = e.clipboardData?.getData('text') || '';
+                  setPhone(normalizeIdPhoneDigits(pasted));
                   if (error) setError('');
                 }}
                 placeholder="811-1234-5678"
@@ -225,11 +285,21 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
             </div>
 
             <div className="lg-dana-helper-row">
-              <span>Nomor hilang atau tidak aktif?</span>
+              <span>
+                {phoneReady
+                  ? isRegistered
+                    ? 'Nomor terdaftar • Alur Login'
+                    : 'Nomor baru • Alur Daftar'
+                  : 'Nomor hilang atau tidak aktif?'}
+              </span>
               <button
                 type="button"
                 className="lg-dana-helper-btn"
-                onClick={() => setInfo('Gunakan nomor aktif atau lanjutkan dengan nomor demo +6281234567890.')}
+                onClick={() => {
+                  setPhone('81234567890');
+                  setError('');
+                  setInfo('Nomor demo +6281234567890 terpasang.');
+                }}
               >
                 Ganti nomor ›
               </button>
@@ -255,7 +325,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
           <div className="lg-dana-card" style={{ textAlign: 'center' }}>
             <div className="lg-dana-card-title">Masukkan OTP</div>
             <div className="lg-dana-card-sub">
-              Kode OTP telah dikirim ke <strong>+62{phone}</strong> (Demo: <strong>{DEMO_OTP}</strong>)
+              Kode OTP telah dikirim ke <strong>{normalizedPhone}</strong> (Demo: <strong>{DEMO_OTP}</strong>)
             </div>
 
             <div className="lg-otp-boxes">
@@ -272,6 +342,11 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
                     if (error) setError('');
                     updateDigitArray(setOtpDigits, otpRefs, idx, e.target.value, verifyOtpValue);
                   }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    if (error) setError('');
+                    handleDigitPaste(setOtpDigits, otpRefs, e.clipboardData?.getData('text'), verifyOtpValue);
+                  }}
                   onKeyDown={(e) => handleDigitKeyDown(otpDigits, setOtpDigits, otpRefs, idx, e)}
                 />
               ))}
@@ -280,11 +355,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
             {error && <div className="lg-dana-error">{error}</div>}
 
             <div className="lg-dana-otp-actions">
-              <button
-                type="button"
-                className="lg-dana-link"
-                onClick={() => setStep('phone')}
-              >
+              <button type="button" className="lg-dana-link" onClick={() => setStep('phone')}>
                 NOMOR HILANG?
               </button>
               <button
@@ -309,7 +380,7 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
             </div>
             <div className="lg-dana-card-sub">
               {isRegister
-                ? 'Gunakan 6 digit angka yang mudah diingat.'
+                ? 'Gunakan 6 digit unik (hindari 123456 atau angka sama).'
                 : `PIN demo saat ini: ${savedPin}`}
             </div>
 
@@ -326,6 +397,11 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
                   onChange={(e) => {
                     if (error) setError('');
                     updateDigitArray(setPinDigits, pinRefs, idx, e.target.value, handlePinValue);
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    if (error) setError('');
+                    handleDigitPaste(setPinDigits, pinRefs, e.clipboardData?.getData('text'), handlePinValue);
                   }}
                   onKeyDown={(e) => handleDigitKeyDown(pinDigits, setPinDigits, pinRefs, idx, e)}
                 />
@@ -378,6 +454,11 @@ export default function LandingAuthView({ wallet, savedPin = '123456', onComplet
                   onChange={(e) => {
                     if (error) setError('');
                     updateDigitArray(setConfirmDigits, confirmRefs, idx, e.target.value, handleConfirmValue);
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    if (error) setError('');
+                    handleDigitPaste(setConfirmDigits, confirmRefs, e.clipboardData?.getData('text'), handleConfirmValue);
                   }}
                   onKeyDown={(e) => handleDigitKeyDown(confirmDigits, setConfirmDigits, confirmRefs, idx, e)}
                 />

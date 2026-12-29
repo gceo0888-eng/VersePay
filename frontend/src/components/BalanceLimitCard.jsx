@@ -43,7 +43,7 @@ export default function BalanceLimitCard({ balance = 0 }) {
 
       <div style={{ fontSize: 11.5, color: remaining === 0 ? '#dc2626' : 'var(--lg-muted)' }}>
         {remaining === 0
-          ? 'Saldo telah mencapai batas maksimal.'
+          ? 'Saldo telah mencapai batas maksimum.'
           : `Sisa kuota top-up: ${formatIDR(remaining)}`}
       </div>
     </section>

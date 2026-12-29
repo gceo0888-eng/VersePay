@@ -1155,6 +1155,245 @@ body.vp-hide-nav .lg-nav-wrap {
   margin: 0 auto !important;
 }
 
+/* Rincian Transaksi gaya DANA/GoPay */
+.vp-receipt-card {
+  background: #ffffff;
+  border: 1px solid var(--lg-border);
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+}
+
+.vp-receipt-banner {
+  background: linear-gradient(135deg, #0047ab 0%, #0077ff 100%);
+  color: #ffffff;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vp-receipt-brand {
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.vp-receipt-status-pill {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.vp-receipt-hero {
+  text-align: center;
+  padding: 20px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.vp-receipt-amount {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-receipt-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--lg-text);
+}
+
+.vp-receipt-sub {
+  font-size: 12.5px;
+  color: var(--lg-muted);
+}
+
+.vp-receipt-type-chip {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #0066e3;
+}
+
+.vp-receipt-summary,
+.vp-receipt-meta {
+  padding: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vp-receipt-total-row {
+  background: #f0f7ff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: #0b1324;
+}
+
+.vp-receipt-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--lg-muted);
+}
+
+.vp-receipt-kv strong {
+  color: var(--lg-text);
+  text-align: right;
+}
+
+.vp-receipt-id-btn {
+  border: 0;
+  background: #f1f5f9;
+  color: var(--lg-blue);
+  font-weight: 800;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.vp-receipt-divider {
+  margin: 2px 18px 14px;
+  border-top: 1.5px dashed rgba(15, 23, 42, 0.14);
+}
+
+.vp-receipt-actions {
+  padding: 0 18px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+/* Scan Kamera Persegi + Laser Biru Naik-Turun */
+.vp-scanner-square {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #172554 0%, #090d16 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vp-scanner-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 42%, rgba(4, 10, 24, 0.62) 100%);
+  pointer-events: none;
+}
+
+.vp-scanner-box {
+  position: relative;
+  z-index: 2;
+  width: 68%;
+  aspect-ratio: 1 / 1;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 0 0 999px rgba(4, 10, 24, 0.28);
+}
+
+.vp-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: #38bdf8;
+  border-style: solid;
+  border-width: 0;
+}
+
+.vp-corner--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 4px;
+  border-left-width: 4px;
+  border-top-left-radius: 14px;
+}
+
+.vp-corner--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 4px;
+  border-right-width: 4px;
+  border-top-right-radius: 14px;
+}
+
+.vp-corner--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 4px;
+  border-left-width: 4px;
+  border-bottom-left-radius: 14px;
+}
+
+.vp-corner--br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 4px;
+  border-right-width: 4px;
+  border-bottom-right-radius: 14px;
+}
+
+.vp-scan-beam {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #38bdf8 20%, #7dd3fc 50%, #38bdf8 80%, transparent);
+  box-shadow: 0 0 14px #38bdf8, 0 0 28px rgba(56, 189, 248, 0.75);
+  animation: vpScanSweep 2.4s ease-in-out infinite;
+}
+
+.vp-scanner-caption {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(9, 16, 32, 0.65);
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+@keyframes vpScanSweep {
+  0% {
+    top: calc(100% - 8px);
+    opacity: 0.75;
+  }
+  50% {
+    top: 8px;
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 8px);
+    opacity: 0.75;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lg-view-enter,
   .lg-auth-step-enter,
@@ -1165,8 +1404,13 @@ body.vp-hide-nav .lg-nav-wrap {
   .lg-pill-thumb,
   .lg-pin-dot,
   .lg-pin-dots.is-error,
-  .lg-bio-laser {
+  .lg-bio-laser,
+  .vp-scan-beam {
     animation: none;
     transition: none;
+  }
+
+  .vp-scan-beam {
+    top: 50%;
   }
 }

@@ -1,254 +1,289 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatIDR } from '../utils/versePayFormat';
+import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
 
-function formatDateID(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Baru saja';
-  return d.toLocaleString('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+const HIDE_BALANCE_KEY = 'versepay_hide_balance_v1';
+
+const POPULAR_SERVICES = [
+  { id: 'ppob:pulsa', icon: 'pulsa', label: 'Pulsa' },
+  { id: 'ppob:data', icon: 'data', label: 'Paket Data' },
+  { id: 'ppob:pln', icon: 'pln', label: 'PLN' },
+  { id: 'ewallet:dana', icon: 'dana', label: 'DANA' },
+  { id: 'ewallet:gopay', icon: 'gopay', label: 'GoPay' },
+  { id: 'game:ff', icon: 'game', label: 'Free Fire' },
+  { id: 'ppob:internet', icon: 'internet', label: 'Internet' },
+  { id: 'ppob:pdam', icon: 'pdam', label: 'Air PDAM' },
+];
+
+function readLocalHideBalance() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
-export default function HistoryView({
+function EyeIcon({ hidden }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+      {hidden && <path d="M4 20 20 4" />}
+    </svg>
+  );
+}
+
+function PopularServiceIcon({ kind }) {
+  const props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    width: 18,
+    height: 18,
+    'aria-hidden': 'true',
+  };
+
+  switch (kind) {
+    case 'pulsa':
+      return (
+        <svg {...props}>
+          <rect x="7" y="2.5" width="10" height="19" rx="2" />
+          <path d="M11 18h2" />
+        </svg>
+      );
+    case 'data':
+      return (
+        <svg {...props}>
+          <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+          <circle cx="12" cy="19.5" r="1" />
+        </svg>
+      );
+    case 'pln':
+      return (
+        <svg {...props}>
+          <path d="M13 2 4.5 13.5H12l-1 8.5 8.5-11.5H12z" />
+        </svg>
+      );
+    case 'dana':
+    case 'gopay':
+      return (
+        <svg {...props}>
+          <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          <rect x="13" y="10" width="8" height="5" rx="1.5" />
+        </svg>
+      );
+    case 'game':
+      return (
+        <svg {...props}>
+          <rect x="2.5" y="6.5" width="19" height="11" rx="4" />
+          <path d="M7.5 12h3M9 10.5v3" />
+          <circle cx="16" cy="12" r="1.2" />
+        </svg>
+      );
+    case 'internet':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+        </svg>
+      );
+    case 'pdam':
+      return (
+        <svg {...props}>
+          <path d="M12 3.5C8.2 8.2 6 11.4 6 14.5a6 6 0 0 0 12 0c0-3.1-2.2-6.3-6-11z" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
+export default function HomeView({
+  wallet,
   transactions = [],
-  initialTx = null,
-  onClearInitialTx,
-  onDetailVisibilityChange,
-  onNotice,
+  hideBalance: hideBalanceProp,
+  onToggleHideBalance,
+  onOpenTopUp,
+  onOpenSend,
+  onOpenQris,
+  onOpenService,
+  onOpenHistory,
+  onOpenTxDetail,
 }) {
-  const [filter, setFilter] = useState('all');
-  const [selectedTx, setSelectedTx] = useState(initialTx);
+  const [localHideBalance, setLocalHideBalance] = useState(readLocalHideBalance);
 
   useEffect(() => {
-    if (initialTx) {
-      setSelectedTx(initialTx);
+    if (typeof hideBalanceProp === 'boolean') {
+      setLocalHideBalance(hideBalanceProp);
     }
-  }, [initialTx]);
+  }, [hideBalanceProp]);
 
-  useEffect(() => {
-    onDetailVisibilityChange?.(Boolean(selectedTx));
-  }, [selectedTx, onDetailVisibilityChange]);
+  const hideBalance =
+    typeof hideBalanceProp === 'boolean' ? hideBalanceProp : localHideBalance;
 
-  useEffect(() => {
-    return () => {
-      onDetailVisibilityChange?.(false);
-    };
-  }, [onDetailVisibilityChange]);
-
-  const filtered = useMemo(() => {
-    if (filter === 'in') return transactions.filter((t) => Number(t.amount) >= 0);
-    if (filter === 'out') return transactions.filter((t) => Number(t.amount) < 0);
-    return transactions;
-  }, [transactions, filter]);
-
-  function closeDetail() {
-    setSelectedTx(null);
-    onClearInitialTx?.();
-    onDetailVisibilityChange?.(false);
+  function handleToggleBalanceVisibility() {
+    const next = !hideBalance;
+    setLocalHideBalance(next);
+    try {
+      window.localStorage.setItem(HIDE_BALANCE_KEY, next ? '1' : '0');
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+    onToggleHideBalance?.(next);
   }
 
-  if (selectedTx) {
-    const isCredit = Number(selectedTx.amount) >= 0;
-    const absAmount = Math.abs(Number(selectedTx.amount || 0));
-    const fee = Number(selectedTx.adminFee || 0);
-    const baseAmount = Math.max(0, absAmount - fee);
-    const typeLabel = isCredit ? 'TOP UP / MASUK' : 'PEMBAYARAN / KELUAR';
-    const methodLabel =
-      selectedTx.authMethod === 'qris'
-        ? 'QRIS'
-        : isCredit
-          ? 'QRIS Top-Up'
-          : 'Transfer';
-
-    async function handleCopyId() {
-      try {
-        await navigator.clipboard?.writeText(selectedTx.id);
-        onNotice?.(`Ref ${selectedTx.id} disalin`);
-      } catch {
-        onNotice?.(`Ref: ${selectedTx.id}`);
-      }
-    }
-
-    async function handleShareReceipt() {
-      const text = [
-        'VersePay • Rincian Transaksi',
-        'Status: Selesai',
-        `Nominal: ${isCredit ? '+' : '-'}${formatIDR(absAmount)}`,
-        `Layanan: ${selectedTx.title || 'Transaksi'}`,
-        `Tujuan: ${selectedTx.counterparty || selectedTx.recipient || 'VersePay'}`,
-        `Metode: ${methodLabel}`,
-        `Ref: ${selectedTx.id}`,
-      ].join('\n');
-
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({ title: 'Struk VersePay', text });
-          return;
-        } catch {
-          // Fallback ke clipboard
-        }
-      }
-      try {
-        await navigator.clipboard?.writeText(text);
-        onNotice?.('Ringkasan struk disalin');
-      } catch {
-        onNotice?.('Struk siap dibagikan');
-      }
-    }
-
-    return (
-      <div className="lg-view-enter">
-        <div className="lg-detail-topbar">
-          <button type="button" className="lg-back-pill" onClick={closeDetail}>
-            ← Kembali
-          </button>
-          <div style={{ fontWeight: 800, fontSize: 16 }}>Rincian Transaksi</div>
-          <span style={{ width: 78 }} aria-hidden="true" />
-        </div>
-
-        <section className="vp-receipt-card">
-          <div className="vp-receipt-banner">
-            <span className="vp-receipt-brand">VERSEPAY</span>
-            <span className="vp-receipt-status-pill">✓ Selesai</span>
-          </div>
-
-          <div className="vp-receipt-hero">
-            <div
-              className="vp-receipt-amount whitespace-nowrap"
-              style={{ color: isCredit ? '#0d9488' : '#0066e3' }}
-            >
-              {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
-            </div>
-            <div className="vp-receipt-title">{selectedTx.title || selectedTx.note || 'Transaksi'}</div>
-            <div className="vp-receipt-sub">
-              {selectedTx.counterparty || selectedTx.recipient || 'VersePay Sandbox'}
-            </div>
-            <span className="vp-receipt-type-chip">{typeLabel}</span>
-          </div>
-
-          <div className="vp-receipt-summary">
-            <div className="vp-receipt-total-row">
-              <span>Total Bayar</span>
-              <strong className="whitespace-nowrap shrink-0">{formatIDR(absAmount)}</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Nominal Dasar</span>
-              <strong className="whitespace-nowrap shrink-0">{formatIDR(baseAmount)}</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Biaya Admin</span>
-              <strong className="whitespace-nowrap shrink-0">
-                {fee === 0 ? 'Gratis' : formatIDR(fee)}
-              </strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Metode Pembayaran</span>
-              <strong>{methodLabel}</strong>
-            </div>
-          </div>
-
-          <div className="vp-receipt-divider" />
-
-          <div className="vp-receipt-meta">
-            <div className="vp-receipt-kv">
-              <span>Status</span>
-              <strong style={{ color: '#0d9488' }}>Selesai</strong>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>ID / Ref</span>
-              <button type="button" className="vp-receipt-id-btn" onClick={handleCopyId}>
-                {selectedTx.id}
-              </button>
-            </div>
-            <div className="vp-receipt-kv">
-              <span>Waktu</span>
-              <strong>{formatDateID(selectedTx.createdAt)}</strong>
-            </div>
-          </div>
-
-          <div className="vp-receipt-actions">
-            <button type="button" className="lg-btn-primary" onClick={handleShareReceipt}>
-              Bagikan Struk
-            </button>
-            <button type="button" className="lg-btn-primary" onClick={handleCopyId}>
-              Salin Ref
-            </button>
-          </div>
-        </section>
-      </div>
-    );
-  }
+  const balance = Number(wallet?.balance || 0);
+  const ratio = Math.max(0, Math.min(1, balance / MAX_WALLET_BALANCE));
+  const remainingTopUp = Math.max(0, MAX_WALLET_BALANCE - balance);
+  const recentTx = transactions.slice(0, 3);
 
   return (
     <div className="lg-view-enter">
       <div>
-        <h1 className="lg-large-title">History</h1>
-        <p className="lg-subtitle">Catatan mutasi masuk dan keluar VersePay</p>
+        <h1 className="lg-large-title">VersePay</h1>
+        <p className="lg-subtitle">Halo, {wallet?.owner || 'Vanz'}</p>
       </div>
 
-      <div className="lg-chip-row">
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'all' ? 'is-active' : ''}`}
-          onClick={() => setFilter('all')}
-        >
-          Semua
-        </button>
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'in' ? 'is-active' : ''}`}
-          onClick={() => setFilter('in')}
-        >
-          Masuk
-        </button>
-        <button
-          type="button"
-          className={`lg-chip ${filter === 'out' ? 'is-active' : ''}`}
-          onClick={() => setFilter('out')}
-        >
-          Keluar
-        </button>
-      </div>
-
-      <section className="lg-inset-list">
-        {filtered.length === 0 ? (
-          <div className="lg-row" style={{ color: 'var(--lg-muted)' }}>
-            Belum ada riwayat pada filter ini.
+      <section className="lg-balance-card">
+        <div style={{ fontSize: 12, opacity: 0.9, fontWeight: 700 }}>
+          Saldo Aktif • {wallet?.walletId || 'VP-8820-9012'}
+        </div>
+        <div className="vp-home-balance-row">
+          <div className="lg-balance-amount">
+            {hideBalance ? 'Rp •••••••' : formatIDR(balance)}
           </div>
-        ) : (
-          filtered.map((tx) => {
-            const isCredit = Number(tx.amount) >= 0;
-            const absAmount = Math.abs(Number(tx.amount || 0));
-            const counterparty = tx.counterparty || tx.recipient || 'VersePay';
-            return (
-              <button
-                key={tx.id}
-                type="button"
-                className="lg-row vp-tx-row"
-                onClick={() => setSelectedTx(tx)}
-              >
-                <div className="vp-tx-left">
-                  <div className="vp-tx-title truncate">{tx.title || tx.note || 'Transaksi'}</div>
-                  <div className="vp-tx-sub truncate">
-                    {counterparty} • {formatDateID(tx.createdAt)}
-                  </div>
-                </div>
-                <div
-                  className={`vp-tx-amount whitespace-nowrap shrink-0 ${
-                    isCredit ? 'vp-tx-amount--in' : 'vp-tx-amount--out'
-                  }`}
-                >
-                  {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
-                </div>
-              </button>
-            );
-          })
-        )}
+          <button
+            type="button"
+            className="vp-home-eye-btn"
+            aria-label={hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+            onClick={handleToggleBalanceVisibility}
+          >
+            <EyeIcon hidden={hideBalance} />
+          </button>
+        </div>
+        <div className="lg-balance-actions">
+          <button type="button" className="lg-quick-btn" onClick={onOpenTopUp}>
+            + Top Up QRIS
+          </button>
+          <button type="button" className="lg-quick-btn" onClick={onOpenSend}>
+            Kirim Saldo
+          </button>
+        </div>
       </section>
+
+      <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+          <span style={{ color: 'var(--lg-muted)', fontWeight: 700 }}>Batas Saldo Maksimal</span>
+          <strong style={{ color: 'var(--lg-blue)' }}>
+            {hideBalance ? 'Rp •••••••' : formatIDR(balance)} / {formatIDR(MAX_WALLET_BALANCE)}
+          </strong>
+        </div>
+        <div
+          style={{
+            height: 8,
+            borderRadius: 999,
+            background: 'rgba(15, 23, 42, 0.08)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              width: `${ratio * 100}%`,
+              height: '100%',
+              background: 'linear-gradient(90deg, var(--lg-blue-deep), var(--lg-blue))',
+            }}
+          />
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--lg-muted)' }}>
+          Sisa kuota top-up: {hideBalance ? 'Rp •••••••' : formatIDR(remainingTopUp)}
+        </div>
+      </section>
+
+      <section className="lg-surface">
+        <div className="lg-section-head">
+          <strong style={{ fontSize: 15 }}>Layanan Populer</strong>
+          <button type="button" className="lg-link-btn" onClick={() => onOpenService?.('ppob')}>
+            Semua
+          </button>
+        </div>
+        <div className="lg-service-grid">
+          {POPULAR_SERVICES.map((svc) => (
+            <button
+              key={svc.id}
+              type="button"
+              className="lg-service-item"
+              onClick={() => onOpenService?.(svc.id)}
+            >
+              <span className="lg-service-icon">
+                <PopularServiceIcon kind={svc.icon} />
+              </span>
+              <span>{svc.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="lg-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="lg-section-head" style={{ marginBottom: 0 }}>
+          <strong style={{ fontSize: 15 }}>Aktivitas Terakhir</strong>
+          <button type="button" className="lg-link-btn" onClick={onOpenHistory}>
+            Riwayat
+          </button>
+        </div>
+        <div className="lg-inset-list">
+          {recentTx.length === 0 ? (
+            <div className="lg-row" style={{ color: 'var(--lg-muted)' }}>
+              Belum ada transaksi.
+            </div>
+          ) : (
+            recentTx.map((tx) => {
+              const isCredit = Number(tx.amount) >= 0;
+              return (
+                <button
+                  key={tx.id}
+                  type="button"
+                  className="lg-row vp-tx-row"
+                  onClick={() => onOpenTxDetail?.(tx)}
+                >
+                  <div className="vp-tx-left">
+                    <div className="vp-tx-title truncate">{tx.title || tx.note || 'Transaksi'}</div>
+                    <div className="vp-tx-sub truncate">
+                      {tx.counterparty || tx.recipient || 'VersePay'}
+                    </div>
+                  </div>
+                  <strong
+                    className="vp-tx-amount whitespace-nowrap shrink-0"
+                    style={{ color: isCredit ? '#0f766e' : 'var(--lg-text)' }}
+                  >
+                    {isCredit ? '+' : '-'}
+                    {hideBalance ? 'Rp •••••••' : formatIDR(Math.abs(Number(tx.amount || 0)))}
+                  </strong>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      <button type="button" className="lg-btn-secondary" onClick={onOpenQris}>
+        Buka QRIS Saya
+      </button>
     </div>
   );
 }

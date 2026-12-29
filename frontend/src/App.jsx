@@ -52,14 +52,12 @@ export default function App() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmTx, setConfirmTx] = useState(null);
   const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
-  const [unlockPromptOpen, setUnlockPromptOpen] = useState(false);
   const [historyDetailOpen, setHistoryDetailOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState('');
   const [submittingTx, setSubmittingTx] = useState(false);
 
   const toastTimerRef = useRef(null);
-  const wasHiddenRef = useRef(false);
   const inFlightKeysRef = useRef(new Set());
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
@@ -69,7 +67,6 @@ export default function App() {
     transferOpen ||
     Boolean(confirmTx) ||
     Boolean(pendingSecurityTx) ||
-    unlockPromptOpen ||
     Boolean(receipt) ||
     historyDetailOpen;
 
@@ -95,25 +92,6 @@ export default function App() {
       document.body.classList.remove('vp-hide-nav');
     };
   }, [demoState.loggedIn, hasOverlayOpen]);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    function handleVisibility() {
-      if (document.visibilityState === 'hidden') {
-        wasHiddenRef.current = true;
-      } else if (
-        document.visibilityState === 'visible' &&
-        wasHiddenRef.current &&
-        demoState.loggedIn &&
-        demoState.autoLockEnabled
-      ) {
-        wasHiddenRef.current = false;
-        setUnlockPromptOpen(true);
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [demoState.loggedIn, demoState.autoLockEnabled]);
 
   function navigateTab(nextTab, { pushHistory = true } = {}) {
     setHistoryDetailOpen(false);
@@ -265,12 +243,6 @@ export default function App() {
 
   async function handleSecurityVerified(tx, authMethod) {
     setPendingSecurityTx(null);
-
-    if (tx?.isUnlock) {
-      setUnlockPromptOpen(false);
-      showToast('Sesi VersePay dibuka kembali');
-      return;
-    }
 
     const key = tx?.idempotencyKey || createIdempotencyKey();
     if (inFlightKeysRef.current.has(key)) {
@@ -636,29 +608,11 @@ export default function App() {
       />
 
       <SecurityPinModal
-        open={Boolean(pendingSecurityTx) || unlockPromptOpen}
-        pendingTx={
-          pendingSecurityTx ||
-          (unlockPromptOpen
-            ? {
-                isUnlock: true,
-                recipient: wallet.owner,
-                amount: 0,
-                note: 'Buka Kunci Aplikasi',
-              }
-            : null)
-        }
+        open={Boolean(pendingSecurityTx)}
+        pendingTx={pendingSecurityTx}
         expectedPin={demoState.pin}
         biometricEnabled={demoState.biometricEnabled}
-        onClose={() => {
-          if (unlockPromptOpen) {
-            setUnlockPromptOpen(false);
-            updateDemoField((prev) => ({ ...prev, loggedIn: false }));
-            showToast('Sesi dikunci. Silakan login kembali.');
-          } else {
-            setPendingSecurityTx(null);
-          }
-        }}
+        onClose={() => setPendingSecurityTx(null)}
         onVerified={handleSecurityVerified}
       />
 

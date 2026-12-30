@@ -123,9 +123,7 @@ export default function HistoryView({
             >
               {isCredit ? `+${formatIDR(absAmount)}` : `-${formatIDR(absAmount)}`}
             </div>
-            <div className="vp-receipt-title">
-              {selectedTx.title || selectedTx.note || 'Transaksi'}
-            </div>
+            <div className="vp-receipt-title">{selectedTx.title || selectedTx.note || 'Transaksi'}</div>
             <div className="vp-receipt-sub">
               {selectedTx.counterparty || selectedTx.recipient || 'VersePay Sandbox'}
             </div>

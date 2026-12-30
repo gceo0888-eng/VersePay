@@ -1,421 +1,574 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import api from './api/axios';
+import LiquidGlassNav from './components/LiquidGlassNav';
 import HomeView from './components/HomeView';
-import HistoryView from './components/HistoryView';
-import PaymentsView from './components/PaymentsView';
 import ProfileView from './components/ProfileView';
+import PaymentsView from './components/PaymentsView';
+import QrisView from './components/QrisView';
+import HistoryView from './components/HistoryView';
+import TopUpModal from './components/TopUpModal';
+import TransferModal from './components/TransferModal';
+import ConfirmTxModal from './components/ConfirmTxModal';
+import SecurityPinModal from './components/SecurityPinModal';
+import ReceiptModal from './components/ReceiptModal';
+import LandingAuthView from './components/LandingAuthView';
 import { formatIDR } from './utils/versePayFormat';
-import { MAX_WALLET_BALANCE } from './utils/walletLimits';
-import './styles/liquid-glass.css';
+import { validateTopUpAmount } from './utils/walletLimits';
+import {
+  applyDemoTransaction,
+  loadDemoState,
+  saveDemoState,
+} from './utils/demoLedger';
 
-const STORAGE_KEY = 'versepay_app_state_v1';
+function readTabFromHash() {
+  if (typeof window === 'undefined') return 'home';
+  const match = window.location.hash.match(/vp-tab=(home|history|qris|payments|profile)/);
+  return match ? match[1] : 'home';
+}
 
-const DEFAULT_WALLET = {
-  owner: 'Vanz',
-  phone: '+6281234567891',
-  walletId: 'VP-8820-9012',
-  balance: 1488579,
-};
-
-const DEFAULT_TRANSACTIONS = [
-  {
-    id: 'VP-485803',
-    title: 'Pembayaran QRIS',
-    counterparty: '50421',
-    amount: -50421,
-    adminFee: 0,
-    authMethod: 'qris',
-    createdAt: '2026-12-29T19:18:00+07:00',
-  },
-  {
-    id: 'VP-485710',
-    title: 'Top-Up Saldo',
-    counterparty: 'QRIS Top-Up',
-    amount: 500000,
-    adminFee: 0,
-    authMethod: 'qris',
-    createdAt: '2026-12-28T14:20:00+07:00',
-  },
-  {
-    id: 'VP-485601',
-    title: 'Top-Up Saldo',
-    counterparty: 'QRIS Top-Up',
-    amount: 1000000,
-    adminFee: 0,
-    authMethod: 'qris',
-    createdAt: '2026-12-25T09:05:00+07:00',
-  },
-];
-
-function loadInitialState() {
-  if (typeof window === 'undefined') {
-    return {
-      wallet: DEFAULT_WALLET,
-      transactions: DEFAULT_TRANSACTIONS,
-      hideBalance: false,
-      pin: '123456',
-      biometricEnabled: true,
-      notificationsEnabled: true,
-      language: 'id',
-    };
+function createIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
   }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        wallet: DEFAULT_WALLET,
-        transactions: DEFAULT_TRANSACTIONS,
-        hideBalance: false,
-        pin: '123456',
-        biometricEnabled: true,
-        notificationsEnabled: true,
-        language: 'id',
-      };
-    }
-    const parsed = JSON.parse(raw);
-    return {
-      wallet: { ...DEFAULT_WALLET, ...(parsed.wallet || {}) },
-      transactions: Array.isArray(parsed.transactions)
-        ? parsed.transactions
-        : DEFAULT_TRANSACTIONS,
-      hideBalance: Boolean(parsed.hideBalance),
-      pin: parsed.pin || '123456',
-      biometricEnabled:
-        typeof parsed.biometricEnabled === 'boolean' ? parsed.biometricEnabled : true,
-      notificationsEnabled:
-        typeof parsed.notificationsEnabled === 'boolean' ? parsed.notificationsEnabled : true,
-      language: parsed.language || 'id',
-    };
-  } catch {
-    return {
-      wallet: DEFAULT_WALLET,
-      transactions: DEFAULT_TRANSACTIONS,
-      hideBalance: false,
-      pin: '123456',
-      biometricEnabled: true,
-      notificationsEnabled: true,
-      language: 'id',
-    };
-  }
-}
-
-function HomeNavIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
-    </svg>
-  );
-}
-
-function HistoryNavIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function QrisNavIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
-      <rect x="7" y="7" width="4" height="4" rx="0.8" />
-      <rect x="13" y="7" width="4" height="4" rx="0.8" />
-      <rect x="7" y="13" width="4" height="4" rx="0.8" />
-    </svg>
-  );
-}
-
-function PaymentsNavIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M22 2 11 13" strokeLinecap="round" />
-      <path d="m22 2-7 20-4-9-9-4 20-7Z" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ProfileNavIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20a8 8 0 0 1 16 0" />
-    </svg>
-  );
+  return `vp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function App() {
-  const initial = useMemo(() => loadInitialState(), []);
-
-  const [activeTab, setActiveTab] = useState('home');
-  const [wallet, setWallet] = useState(initial.wallet);
-  const [transactions, setTransactions] = useState(initial.transactions);
-  const [hideBalance, setHideBalance] = useState(initial.hideBalance);
-  const [pin, setPin] = useState(initial.pin);
-  const [biometricEnabled, setBiometricEnabled] = useState(initial.biometricEnabled);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(initial.notificationsEnabled);
-  const [language, setLanguage] = useState(initial.language);
-
+  const [demoState, setDemoState] = useState(() => loadDemoState());
+  const [activeTab, setActiveTab] = useState(() => readTabFromHash());
+  const [paymentSeed, setPaymentSeed] = useState(null);
   const [selectedHistoryTx, setSelectedHistoryTx] = useState(null);
-  const [hideBottomNav, setHideBottomNav] = useState(false);
-  const [toast, setToast] = useState('');
+  const [topUpOpen, setTopUpOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [confirmTx, setConfirmTx] = useState(null);
+  const [pendingSecurityTx, setPendingSecurityTx] = useState(null);
+  const [historyDetailOpen, setHistoryDetailOpen] = useState(false);
+  const [paymentsSubOpen, setPaymentsSubOpen] = useState(false);
+  const [domModalOpen, setDomModalOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [submittingTx, setSubmittingTx] = useState(false);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          wallet,
-          transactions,
-          hideBalance,
-          pin,
-          biometricEnabled,
-          notificationsEnabled,
-          language,
-        })
-      );
-    } catch {
-      // Abaikan jika storage penuh
-    }
-  }, [wallet, transactions, hideBalance, pin, biometricEnabled, notificationsEnabled, language]);
+  const toastTimerRef = useRef(null);
+  const inFlightKeysRef = useRef(new Set());
+  const wallet = demoState.wallet;
+  const transactions = demoState.transactions;
 
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = window.setTimeout(() => setToast(''), 2600);
-    return () => window.clearTimeout(t);
-  }, [toast]);
+  const hasModalOpen =
+    topUpOpen ||
+    transferOpen ||
+    Boolean(confirmTx) ||
+    Boolean(pendingSecurityTx) ||
+    Boolean(receipt) ||
+    domModalOpen;
+
+  const hideNav =
+    !demoState.loggedIn ||
+    hasModalOpen ||
+    historyDetailOpen ||
+    paymentsSubOpen;
 
   function showToast(message) {
-    setToast(String(message || ''));
+    if (!message) return;
+    setNotice(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setNotice('');
+    }, 2800);
   }
 
-  function handleTopUp(amountToAdd = 250000) {
-    const clean = Math.max(0, Math.floor(Number(amountToAdd) || 0));
-    if (clean <= 0) return;
-    const current = Number(wallet.balance || 0);
-    if (current + clean > MAX_WALLET_BALANCE) {
-      showToast(`Batas saldo maksimal ${formatIDR(MAX_WALLET_BALANCE)}`);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+
+    const checkDomOverlays = () => {
+      const hasDialog = Boolean(
+        document.querySelector('[role="dialog"], .lg-sheet-backdrop, .lg-modal-backdrop')
+      );
+      setDomModalOpen(hasDialog);
+    };
+
+    checkDomOverlays();
+    const observer = new MutationObserver(checkDomOverlays);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'open', 'aria-modal'],
+    });
+
+    return () => observer.disconnect();
+  }, [activeTab, demoState.loggedIn]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    document.documentElement.classList.toggle('vp-overlay-open', hideNav);
+    document.body.classList.toggle('vp-hide-nav', hideNav);
+    return () => {
+      document.documentElement.classList.remove('vp-overlay-open');
+      document.body.classList.remove('vp-hide-nav');
+    };
+  }, [hideNav]);
+
+  function navigateTab(nextTab, { pushHistory = true } = {}) {
+    setHistoryDetailOpen(false);
+    setPaymentsSubOpen(false);
+    if (nextTab !== 'history') {
+      setSelectedHistoryTx(null);
+    }
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined' && pushHistory) {
+      const nextHash = `#vp-tab=${nextTab}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ vpTab: nextTab }, '', nextHash);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    function handlePopState() {
+      if (receipt) {
+        setReceipt(null);
+        return;
+      }
+      if (pendingSecurityTx) {
+        setPendingSecurityTx(null);
+        return;
+      }
+      if (confirmTx) {
+        setConfirmTx(null);
+        return;
+      }
+      if (transferOpen) {
+        setTransferOpen(false);
+        return;
+      }
+      if (topUpOpen) {
+        setTopUpOpen(false);
+        return;
+      }
+      setHistoryDetailOpen(false);
+      setPaymentsSubOpen(false);
+      const hashTab = readTabFromHash();
+      if (hashTab !== 'history') {
+        setSelectedHistoryTx(null);
+      }
+      setActiveTab(hashTab);
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [receipt, pendingSecurityTx, confirmTx, transferOpen, topUpOpen]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [wRes, tRes] = await Promise.all([
+          api.get('/api/wallet/me'),
+          api.get('/api/transactions'),
+        ]);
+        if (!active) return;
+        const wData = wRes?.data;
+        const tItems = tRes?.data?.items;
+        if (wData && typeof wData.balance === 'number' && Array.isArray(tItems) && tItems.length > 0) {
+          setDemoState((prev) => {
+            const next = {
+              ...prev,
+              wallet: { ...prev.wallet, ...wData },
+              transactions: tItems,
+            };
+            saveDemoState(next);
+            return next;
+          });
+        }
+      } catch {
+        // Mode demo lokal tetap aktif sebagai fallback utama
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleConfirmTopUp(val) {
+    const amount = Number(val || 0);
+    const limitCheck = validateTopUpAmount(wallet.balance, amount);
+    if (!limitCheck.ok) {
+      showToast(limitCheck.message);
       return;
     }
 
-    const tx = {
-      id: `VP-${Math.floor(100000 + Math.random() * 900000)}`,
-      title: 'Top-Up Saldo',
-      counterparty: 'QRIS Top-Up',
-      amount: clean,
-      adminFee: 0,
-      authMethod: 'qris',
-      createdAt: new Date().toISOString(),
-    };
+    const key = createIdempotencyKey();
+    if (inFlightKeysRef.current.has(key)) return;
+    inFlightKeysRef.current.add(key);
+    setSubmittingTx(true);
 
-    setWallet((prev) => ({ ...prev, balance: Number(prev.balance || 0) + clean }));
-    setTransactions((prev) => [tx, ...prev]);
-    showToast(`Top-up ${formatIDR(clean)} berhasil`);
+    try {
+      try {
+        await api.post(
+          '/api/transactions/send',
+          {
+            amount,
+            type: 'TOP_UP',
+            recipient: 'QRIS Top-Up',
+            note: 'Top-Up Saldo',
+          },
+          { headers: { 'Idempotency-Key': key } }
+        );
+      } catch {
+        // Fallback ke ledger lokal
+      }
+
+      const res = applyDemoTransaction(demoState, {
+        amount,
+        type: 'TOP_UP',
+        recipient: 'QRIS Top-Up',
+        note: 'Top-Up Saldo',
+        authMethod: 'qris',
+      });
+
+      if (res.ok) {
+        setDemoState(res.state);
+        setTopUpOpen(false);
+        showToast(`Top-Up ${formatIDR(amount)} berhasil`);
+      } else {
+        showToast(res.message);
+      }
+    } finally {
+      inFlightKeysRef.current.delete(key);
+      setSubmittingTx(false);
+    }
   }
 
-  async function handleSendMoney(payload) {
-    const amount = Math.max(0, Math.floor(Number(payload?.amount || 0)));
-    const currentBalance = Number(wallet.balance || 0);
-
-    if (amount <= 0) {
-      showToast('Nominal transfer tidak valid');
-      throw new Error('INVALID_AMOUNT');
-    }
-    if (amount > currentBalance) {
-      showToast('Saldo tidak mencukupi');
-      throw new Error('INSUFFICIENT_BALANCE');
-    }
-
-    await new Promise((resolve) => window.setTimeout(resolve, 1500));
-
-    const recipientName = payload?.recipientName || payload?.recipient || 'Pengguna VersePay';
-    const recipientPhone = payload?.recipient || '';
-    const tx = {
-      id: `VP-${Math.floor(100000 + Math.random() * 900000)}`,
-      title: payload?.note || `Transfer ke ${recipientName}`,
-      counterparty: recipientPhone ? `${recipientName} • ${recipientPhone}` : recipientName,
-      recipient: recipientPhone,
-      amount: -amount,
-      adminFee: 0,
-      authMethod: payload?.authMethod || 'transfer',
-      createdAt: new Date().toISOString(),
-    };
-
-    setWallet((prev) => ({
-      ...prev,
-      balance: Math.max(0, Number(prev.balance || 0) - amount),
-    }));
-    setTransactions((prev) => [tx, ...prev]);
-
-    return tx;
-  }
-
-  function handleOpenReceipt(receiptOrTx) {
-    if (!receiptOrTx) {
-      setActiveTab('history');
+  function handleRequestSecurity(tx) {
+    const numericAmount = Number(tx?.amount || 0);
+    if (numericAmount <= 0) {
+      showToast('Nominal transaksi tidak valid.');
       return;
     }
-
-    const matched =
-      (receiptOrTx.id && transactions.find((t) => t.id === receiptOrTx.id)) ||
-      (receiptOrTx.amount !== undefined
-        ? {
-            id: receiptOrTx.id || `VP-${Math.floor(100000 + Math.random() * 900000)}`,
-            title: receiptOrTx.title || `Transfer ke ${receiptOrTx.recipientName || 'VersePay'}`,
-            counterparty: receiptOrTx.counterparty || receiptOrTx.recipientName || receiptOrTx.recipient || 'VersePay',
-            amount: receiptOrTx.amount < 0 ? receiptOrTx.amount : -Math.abs(Number(receiptOrTx.amount || 0)),
-            adminFee: 0,
-            authMethod: receiptOrTx.authMethod || 'transfer',
-            createdAt: receiptOrTx.createdAt || new Date().toISOString(),
-          }
-        : transactions[0] || null);
-
-    setSelectedHistoryTx(matched);
-    setActiveTab('history');
+    if (Number(wallet.balance || 0) < numericAmount) {
+      showToast('Saldo tidak mencukupi.');
+      return;
+    }
+    setConfirmTx({
+      idempotencyKey: createIdempotencyKey(),
+      recipient: tx.recipient,
+      amount: numericAmount,
+      baseAmount: Number(tx.baseAmount ?? numericAmount),
+      adminFee: Number(tx.adminFee ?? 0),
+      note: tx.note || 'Transaksi Keluar',
+      source: tx.source || 'payments',
+    });
   }
 
-  function handleUpdateProfile(patch) {
-    setWallet((prev) => ({
-      ...prev,
-      owner: patch?.owner || prev.owner,
-      phone: patch?.phone || prev.phone,
-    }));
+  function handleProceedToPin(draftTx) {
+    setConfirmTx(null);
+    setPendingSecurityTx(draftTx);
   }
 
-  function handleChangePin(nextPin) {
-    setPin(nextPin);
-    showToast('PIN transaksi diperbarui');
+  async function handleSecurityVerified(tx, authMethod) {
+    setPendingSecurityTx(null);
+
+    const key = tx?.idempotencyKey || createIdempotencyKey();
+    if (inFlightKeysRef.current.has(key)) {
+      showToast('Transaksi sedang diproses...');
+      return;
+    }
+    inFlightKeysRef.current.add(key);
+    setSubmittingTx(true);
+
+    try {
+      let apiTxId = '';
+      try {
+        const apiRes = await api.post(
+          '/api/transactions/send',
+          {
+            amount: -Math.abs(Number(tx.amount)),
+            adminFee: Number(tx.adminFee || 0),
+            recipient: tx.recipient,
+            note: tx.note,
+            authMethod,
+          },
+          { headers: { 'Idempotency-Key': key } }
+        );
+        apiTxId = apiRes?.data?.transaction?.id || '';
+      } catch {
+        // Fallback ke ledger lokal
+      }
+
+      const res = applyDemoTransaction(demoState, {
+        amount: -Math.abs(Number(tx.amount)),
+        adminFee: Number(tx.adminFee || 0),
+        recipient: tx.recipient,
+        note: tx.note,
+        category: tx.source,
+        authMethod,
+      });
+
+      if (!res.ok) {
+        showToast(res.message);
+        return;
+      }
+
+      setDemoState(res.state);
+      showToast(`${tx.note} ke ${tx.recipient} berhasil`);
+      setReceipt({
+        id: apiTxId || res.transaction.id,
+        recipient: tx.recipient,
+        amount: Number(tx.amount),
+        adminFee: Number(tx.adminFee || 0),
+        note: tx.note,
+        authMethod,
+        createdAt: res.transaction.createdAt,
+      });
+    } finally {
+      inFlightKeysRef.current.delete(key);
+      setSubmittingTx(false);
+    }
   }
 
-  function handleLogout() {
-    setActiveTab('home');
-    showToast('Sesi lokal ditutup');
+  async function handleGenerateQr(amount) {
+    const val = Number(amount || 0);
+    const nextPayload = val > 0
+      ? `VERSEPAY|${wallet.walletId}|DYNAMIC|${val}`
+      : `VERSEPAY|${wallet.walletId}|STATIC`;
+
+    try {
+      await api.post('/api/wallet/qr', { amount: val });
+    } catch {
+      // Fallback lokal
+    }
+
+    setDemoState((prev) => {
+      const next = {
+        ...prev,
+        wallet: {
+          ...prev.wallet,
+          qrPayload: nextPayload,
+          qrAmount: val,
+        },
+      };
+      saveDemoState(next);
+      return next;
+    });
+    showToast(val > 0 ? `QRIS dinamis ${formatIDR(val)} diperbarui` : 'QRIS statis diperbarui');
+  }
+
+  function handleScanPay(payload, amount = 15000) {
+    const numericAmount = Number(amount || 15000);
+    handleRequestSecurity({
+      recipient: payload,
+      amount: numericAmount,
+      baseAmount: numericAmount,
+      adminFee: 0,
+      note: 'Pembayaran QRIS',
+      source: 'qris',
+    });
+  }
+
+  function updateDemoField(updater) {
+    setDemoState((prev) => {
+      const next = updater(prev);
+      saveDemoState(next);
+      return next;
+    });
+  }
+
+  const toastNode = notice ? (
+    <div className="lg-toast-wrap" role="status" aria-live="polite">
+      <button type="button" className="lg-toast" onClick={() => setNotice('')}>
+        {notice}
+      </button>
+    </div>
+  ) : null;
+
+  if (!demoState.loggedIn) {
+    return (
+      <div className="lg-app lg-app--auth">
+        {toastNode}
+        <div className="lg-container">
+          <LandingAuthView
+            wallet={wallet}
+            savedPin={demoState.pin}
+            registeredPhones={demoState.registeredPhones}
+            onCompleteAuth={({ mode, phone, pin }) => {
+              updateDemoField((prev) => {
+                const phones = Array.from(new Set([...(prev.registeredPhones || []), phone]));
+                return {
+                  ...prev,
+                  loggedIn: true,
+                  pin,
+                  registeredPhones: phones,
+                  wallet: {
+                    ...prev.wallet,
+                    phone,
+                    owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
+                  },
+                };
+              });
+              navigateTab('home');
+              showToast(mode === 'register' ? 'Akun VersePay berhasil didaftarkan' : 'Login VersePay berhasil');
+            }}
+          />
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className={`lg-app ${hideBottomNav ? 'vp-hide-nav' : ''}`}>
-      {toast && (
-        <div className="lg-toast-wrap">
-          <button type="button" className="lg-toast" onClick={() => setToast('')}>
-            {toast}
-          </button>
-        </div>
-      )}
-
-      <main className="lg-container">
+    <div className="lg-app">
+      {toastNode}
+      <div className="lg-container">
         {activeTab === 'home' && (
           <HomeView
             wallet={wallet}
             transactions={transactions}
-            hideBalance={hideBalance}
-            onToggleHideBalance={(nextVal) =>
-              setHideBalance(typeof nextVal === 'boolean' ? nextVal : !hideBalance)
-            }
-            onOpenTopUp={() => handleTopUp(250000)}
-            onOpenSend={() => setActiveTab('payments')}
-            onOpenQris={() => setActiveTab('profile')}
-            onOpenService={() => setActiveTab('payments')}
+            onOpenTopUp={() => setTopUpOpen(true)}
+            onOpenTransfer={() => setTransferOpen(true)}
+            onOpenService={(svcId) => {
+              if (svcId === 'all') {
+                setPaymentSeed(null);
+              } else if (svcId === 'dana' || svcId === 'gopay') {
+                setPaymentSeed(`ewallet:${svcId}`);
+              } else if (svcId === 'game') {
+                setPaymentSeed('game:ff');
+              } else {
+                setPaymentSeed(`ppob:${svcId}`);
+              }
+              setPaymentsSubOpen(true);
+              navigateTab('payments');
+            }}
             onOpenHistory={() => {
               setSelectedHistoryTx(null);
-              setActiveTab('history');
+              navigateTab('history');
             }}
-            onOpenTxDetail={(tx) => {
-              setSelectedHistoryTx(tx);
-              setActiveTab('history');
+            onSelectTx={(tx) => {
+              setSelectedHistoryTx(tx || null);
+              navigateTab('history');
             }}
           />
         )}
 
         {activeTab === 'history' && (
-          <HistoryView
-            transactions={transactions}
-            initialTx={selectedHistoryTx}
-            onClearInitialTx={() => setSelectedHistoryTx(null)}
-            onDetailVisibilityChange={setHideBottomNav}
-            onNotice={showToast}
-          />
+          <div key="history" className="lg-view-enter">
+            <HistoryView
+              transactions={transactions}
+              initialTx={selectedHistoryTx}
+              onClearInitialTx={() => setSelectedHistoryTx(null)}
+              onRepeatTransaction={handleRequestSecurity}
+              onDetailVisibilityChange={setHistoryDetailOpen}
+              onNotice={showToast}
+            />
+          </div>
+        )}
+
+        {activeTab === 'qris' && (
+          <div key="qris" className="lg-view-enter">
+            <QrisView wallet={wallet} onGenerateQr={handleGenerateQr} onScanPay={handleScanPay} />
+          </div>
         )}
 
         {activeTab === 'payments' && (
           <PaymentsView
-            wallet={wallet}
-            onSendMoney={handleSendMoney}
-            onOpenReceipt={handleOpenReceipt}
-            onNotice={showToast}
+            initialService={paymentSeed}
+            onPayService={handleRequestSecurity}
+            onSubMenuChange={setPaymentsSubOpen}
           />
         )}
 
         {activeTab === 'profile' && (
-          <ProfileView
-            wallet={wallet}
-            pin={pin}
-            biometricEnabled={biometricEnabled}
-            notificationsEnabled={notificationsEnabled}
-            language={language}
-            onUpdateProfile={handleUpdateProfile}
-            onChangePin={handleChangePin}
-            onToggleBiometric={setBiometricEnabled}
-            onToggleNotifications={setNotificationsEnabled}
-            onChangeLanguage={setLanguage}
-            onSubMenuChange={setHideBottomNav}
-            onLogout={handleLogout}
-            onNotice={showToast}
-          />
+          <div key="profile" className="lg-view-enter">
+            <ProfileView
+              wallet={wallet}
+              pin={demoState.pin}
+              biometricEnabled={demoState.biometricEnabled}
+              notificationsEnabled={demoState.notificationsEnabled}
+              language={demoState.language}
+              onUpdateProfile={({ owner, phone }) => {
+                updateDemoField((prev) => ({
+                  ...prev,
+                  wallet: { ...prev.wallet, owner, phone },
+                }));
+                showToast('Profil & KYC diperbarui');
+              }}
+              onChangePin={(nextPin) => {
+                updateDemoField((prev) => ({ ...prev, pin: nextPin }));
+                showToast('PIN transaksi berhasil diubah');
+              }}
+              onToggleBiometric={(val) => {
+                updateDemoField((prev) => ({ ...prev, biometricEnabled: val }));
+              }}
+              onToggleNotifications={(val) => {
+                updateDemoField((prev) => ({ ...prev, notificationsEnabled: val }));
+              }}
+              onChangeLanguage={(lang) => {
+                updateDemoField((prev) => ({ ...prev, language: lang }));
+                showToast(lang === 'en' ? 'Language set to English' : 'Bahasa Indonesia aktif');
+              }}
+              onLogout={() => {
+                setHistoryDetailOpen(false);
+                setPaymentsSubOpen(false);
+                setSelectedHistoryTx(null);
+                setTopUpOpen(false);
+                setTransferOpen(false);
+                setConfirmTx(null);
+                setPendingSecurityTx(null);
+                setReceipt(null);
+                updateDemoField((prev) => ({ ...prev, loggedIn: false }));
+                showToast('Anda telah logout dari VersePay');
+              }}
+              onNotice={showToast}
+            />
+          </div>
         )}
-      </main>
+      </div>
 
-      <nav className="lg-nav-wrap" aria-label="Navigasi utama">
-        <div className="lg-nav-pill">
-          <button
-            type="button"
-            className={`lg-nav-btn ${activeTab === 'home' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('home')}
-          >
-            <HomeNavIcon />
-            <span>Home</span>
-          </button>
+      <TopUpModal
+        open={topUpOpen}
+        balance={wallet.balance}
+        walletId={wallet.walletId}
+        onClose={() => setTopUpOpen(false)}
+        onConfirm={handleConfirmTopUp}
+        onConfirmPaid={handleConfirmTopUp}
+      />
 
-          <button
-            type="button"
-            className={`lg-nav-btn ${activeTab === 'history' ? 'is-active' : ''}`}
-            onClick={() => {
-              setSelectedHistoryTx(null);
-              setActiveTab('history');
-            }}
-          >
-            <HistoryNavIcon />
-            <span>History</span>
-          </button>
+      <TransferModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        onRequestSecurity={handleRequestSecurity}
+      />
 
-          <button
-            type="button"
-            className="lg-nav-fab"
-            onClick={() => setActiveTab('profile')}
-          >
-            <QrisNavIcon />
-            <span>QRIS</span>
-          </button>
+      <ConfirmTxModal
+        open={Boolean(confirmTx)}
+        draftTx={confirmTx}
+        currentBalance={wallet.balance}
+        submitting={submittingTx}
+        onClose={() => setConfirmTx(null)}
+        onConfirm={handleProceedToPin}
+      />
 
-          <button
-            type="button"
-            className={`lg-nav-btn ${activeTab === 'payments' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('payments')}
-          >
-            <PaymentsNavIcon />
-            <span>Payments</span>
-          </button>
+      <SecurityPinModal
+        open={Boolean(pendingSecurityTx)}
+        pendingTx={pendingSecurityTx}
+        expectedPin={demoState.pin}
+        biometricEnabled={demoState.biometricEnabled}
+        onClose={() => setPendingSecurityTx(null)}
+        onVerified={handleSecurityVerified}
+      />
 
-          <button
-            type="button"
-            className={`lg-nav-btn ${activeTab === 'profile' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('profile')}
-          >
-            <ProfileNavIcon />
-            <span>Profile</span>
-          </button>
-        </div>
-      </nav>
+      <ReceiptModal
+        receipt={receipt}
+        onClose={() => setReceipt(null)}
+      />
+
+      {!hideNav && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}
     </div>
   );
 }

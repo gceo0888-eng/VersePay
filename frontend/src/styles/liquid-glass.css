@@ -103,7 +103,6 @@ body {
   padding: 16px;
 }
 
-/* Hero Saldo Glass + Aksi Cepat (Referensi Flow Video) */
 .lg-balance-card {
   position: relative;
   overflow: hidden;
@@ -262,7 +261,6 @@ body {
   border-bottom: 0;
 }
 
-/* Baris Mutasi History */
 .vp-tx-row {
   display: flex;
   align-items: center;
@@ -448,7 +446,6 @@ body {
   border: 3px solid #ffffff;
 }
 
-/* Simulasi Scan QRIS + Kamera */
 .vp-scanner-card {
   display: flex;
   flex-direction: column;
@@ -544,7 +541,6 @@ body {
   gap: 10px;
 }
 
-/* Bottom Navigation iOS Liquid Pill + FAB QRIS */
 .lg-nav-wrap {
   position: fixed;
   left: 0;
@@ -622,7 +618,6 @@ body {
   height: 22px;
 }
 
-/* Modal / Backdrop */
 .lg-sheet-backdrop,
 .vp-profile-backdrop {
   position: fixed;
@@ -658,7 +653,6 @@ body {
   margin: 0 auto 6px;
 }
 
-/* Animasi Pop-up dari Bawah ke Tengah Layar */
 .vp-modal-center-backdrop {
   align-items: center !important;
   padding: 16px !important;
@@ -722,7 +716,6 @@ body {
   margin-top: 4px;
 }
 
-/* Keypad PIN & Transfer Bulat */
 .vp-pin-sheet {
   max-width: 380px !important;
 }
@@ -789,7 +782,6 @@ body {
   color: var(--lg-muted);
 }
 
-/* Toast */
 .lg-toast-wrap {
   position: fixed;
   top: 14px;
@@ -815,7 +807,6 @@ body {
   cursor: pointer;
 }
 
-/* Detail Riwayat / Struk */
 .lg-detail-topbar {
   display: flex;
   justify-content: space-between;
@@ -921,7 +912,6 @@ body {
   gap: 10px;
 }
 
-/* Profile Referensi VersePay (Biru-Putih Glassmorphism) */
 .vp-profile-page {
   padding-bottom: 24px;
 }
@@ -1222,7 +1212,6 @@ body {
   border-radius: 999px;
 }
 
-/* Field Terkunci (Read-Only / KYC Locked) */
 .vp-locked-input-wrap {
   position: relative;
   display: flex;
@@ -1253,7 +1242,6 @@ body {
   line-height: 1.4;
 }
 
-/* Kartu QRIS Permanen */
 .vp-qris-card {
   display: flex;
   flex-direction: column;

@@ -1,8 +1,9 @@
 :root {
   --lg-bg: #eef4ff;
-  --lg-surface: rgba(255, 255, 255, 0.86);
+  --lg-surface: rgba(255, 255, 255, 0.84);
   --lg-surface-strong: rgba(255, 255, 255, 0.96);
   --lg-border: rgba(15, 23, 42, 0.08);
+  --lg-glass-highlight: rgba(255, 255, 255, 0.72);
   --lg-text: #0f172a;
   --lg-muted: #64748b;
   --lg-blue: #0066e3;
@@ -18,7 +19,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: radial-gradient(circle at 20% 0%, #dbeafe 0%, #eef4ff 48%, #e2e8f0 100%);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(147, 197, 253, 0.65) 0%, transparent 45%),
+    radial-gradient(circle at 90% 10%, rgba(191, 219, 254, 0.7) 0%, transparent 42%),
+    linear-gradient(180deg, #f3f7ff 0%, #e7effc 100%);
   color: var(--lg-text);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -62,13 +66,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: lgFadeIn 0.2s ease;
+  animation: lgFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes lgFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -80,7 +84,7 @@ body {
   margin: 0;
   font-size: 28px;
   font-weight: 900;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .lg-subtitle {
@@ -91,23 +95,39 @@ body {
 
 .lg-surface {
   background: var(--lg-surface);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
   border: 1px solid var(--lg-border);
-  border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--lg-glass-highlight), 0 12px 28px rgba(15, 23, 42, 0.06);
+  border-radius: 24px;
   padding: 16px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
 }
 
+/* Hero Saldo Glass + Aksi Cepat (Referensi Flow Video) */
 .lg-balance-card {
-  background: linear-gradient(135deg, var(--lg-blue-deep) 0%, var(--lg-blue) 60%, #1d8bff 100%);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(140deg, var(--lg-blue-deep) 0%, var(--lg-blue) 58%, #258eff 100%);
   color: #ffffff;
-  border-radius: 24px;
+  border-radius: 28px;
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 16px 32px rgba(0, 102, 227, 0.24);
+  gap: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 18px 36px rgba(0, 102, 227, 0.26);
+}
+
+.lg-balance-card::after {
+  content: '';
+  position: absolute;
+  top: -48px;
+  right: -42px;
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
 }
 
 .vp-home-balance-row {
@@ -115,14 +135,17 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  position: relative;
+  z-index: 1;
 }
 
 .vp-home-eye-btn {
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
   color: #ffffff;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   display: grid;
   place-items: center;
@@ -133,7 +156,7 @@ body {
 .lg-balance-amount {
   font-size: 32px;
   font-weight: 900;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -141,17 +164,26 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+  position: relative;
+  z-index: 1;
 }
 
 .lg-quick-btn {
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
   color: #ffffff;
-  border-radius: 14px;
-  padding: 10px 12px;
+  border-radius: 16px;
+  padding: 11px 12px;
   font-weight: 700;
   font-size: 13.5px;
   cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.lg-quick-btn:active {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .lg-section-head {
@@ -170,8 +202,8 @@ body {
 .lg-service-item {
   border: 1px solid var(--lg-border);
   background: var(--lg-surface-strong);
-  border-radius: 16px;
-  padding: 10px 6px;
+  border-radius: 18px;
+  padding: 11px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -180,15 +212,21 @@ body {
   font-weight: 700;
   color: var(--lg-text);
   cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.lg-service-item:active {
+  transform: scale(0.96);
+  border-color: rgba(0, 102, 227, 0.35);
 }
 
 .lg-service-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: rgba(0, 102, 227, 0.12);
+  background: rgba(0, 102, 227, 0.11);
   color: var(--lg-blue);
   font-size: 11px;
   font-weight: 900;
@@ -200,7 +238,7 @@ body {
   flex-direction: column;
   background: var(--lg-surface-strong);
   border: 1px solid var(--lg-border);
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
 }
 
@@ -292,9 +330,9 @@ body {
 
 .lg-input {
   width: 100%;
-  border: 1px solid rgba(15, 23, 42, 0.16);
-  background: #ffffff;
-  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 16px;
   padding: 12px 14px;
   font-size: 14.5px;
   color: var(--lg-text);
@@ -310,18 +348,19 @@ body {
   border: 0;
   background: linear-gradient(135deg, var(--lg-blue-deep), var(--lg-blue));
   color: #ffffff;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 12px 14px;
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 102, 227, 0.22);
 }
 
 .lg-btn-secondary {
   border: 1px solid var(--lg-border);
-  background: #ffffff;
+  background: var(--lg-surface-strong);
   color: var(--lg-text);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 12px 14px;
   font-size: 14px;
   font-weight: 700;
@@ -331,7 +370,7 @@ body {
 .lg-link-btn,
 .lg-back-pill {
   border: 0;
-  background: rgba(0, 102, 227, 0.1);
+  background: rgba(0, 102, 227, 0.11);
   color: var(--lg-blue);
   border-radius: 999px;
   padding: 7px 12px;
@@ -388,7 +427,7 @@ body {
 .lg-qr-frame {
   position: relative;
   padding: 14px;
-  border-radius: 20px;
+  border-radius: 22px;
   background: #ffffff;
   border: 1px solid var(--lg-border);
   display: grid;
@@ -505,7 +544,7 @@ body {
   gap: 10px;
 }
 
-/* Bottom Navigation + FAB QRIS */
+/* Bottom Navigation iOS Liquid Pill + FAB QRIS */
 .lg-nav-wrap {
   position: fixed;
   left: 0;
@@ -528,12 +567,12 @@ body {
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  border-radius: 26px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 16px 34px rgba(15, 23, 42, 0.16);
 }
 
 .lg-nav-btn {
@@ -558,7 +597,7 @@ body {
 
 .lg-nav-btn.is-active {
   color: var(--lg-blue);
-  background: rgba(0, 102, 227, 0.1);
+  background: rgba(0, 102, 227, 0.11);
 }
 
 .lg-nav-fab {
@@ -589,9 +628,9 @@ body {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -604,10 +643,11 @@ body {
   max-width: 440px;
   max-height: 88dvh;
   overflow-y: auto;
-  background: #ffffff;
-  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 28px;
   padding: 14px 16px 20px;
-  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.28);
 }
 
 .lg-sheet-handle {
@@ -682,7 +722,7 @@ body {
   margin-top: 4px;
 }
 
-/* Keypad PIN Bulat Rapi */
+/* Keypad PIN & Transfer Bulat */
 .vp-pin-sheet {
   max-width: 380px !important;
 }
@@ -775,7 +815,7 @@ body {
   cursor: pointer;
 }
 
-/* Detail Riwayat */
+/* Detail Riwayat / Struk */
 .lg-detail-topbar {
   display: flex;
   justify-content: space-between;
@@ -784,10 +824,13 @@ body {
 }
 
 .vp-receipt-card {
-  background: #ffffff;
-  border-radius: 24px;
+  background: var(--lg-surface-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 26px;
   padding: 18px;
   border: 1px solid var(--lg-border);
+  box-shadow: inset 0 1px 0 var(--lg-glass-highlight), 0 14px 30px rgba(15, 23, 42, 0.07);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -884,14 +927,15 @@ body {
 }
 
 .vp-ref-hero {
-  background: linear-gradient(145deg, var(--lg-blue-deep) 0%, var(--lg-blue) 62%, #1d8bff 100%);
+  background: linear-gradient(145deg, var(--lg-blue-deep) 0%, var(--lg-blue) 62%, #258eff 100%);
   color: #ffffff;
-  border-radius: 26px;
-  padding: 20px 16px 16px;
+  border-radius: 28px;
+  padding: 20px 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: 0 16px 34px rgba(0, 102, 227, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 16px 34px rgba(0, 102, 227, 0.24);
 }
 
 .vp-ref-hero-top {

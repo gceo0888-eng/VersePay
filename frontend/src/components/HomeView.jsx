@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatIDR } from '../utils/versePayFormat';
 import { MAX_WALLET_BALANCE } from '../utils/walletLimits';
+
+const HIDE_BALANCE_KEY = 'versepay_hide_balance_v1';
+const PERMANENT_ACCOUNT_ID = 'VP-8820-9012';
 
 const POPULAR_SERVICES = [
   { id: 'ppob:pulsa', icon: 'pulsa', label: 'Pulsa' },
@@ -12,6 +16,77 @@ const POPULAR_SERVICES = [
   { id: 'ppob:internet', icon: 'internet', label: 'Internet' },
   { id: 'ppob:pdam', icon: 'pdam', label: 'Air PDAM' },
 ];
+
+function readLocalHideBalance() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function normalizePhone(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '+6281234567891';
+  if (digits.startsWith('0')) return `+62${digits.slice(1)}`;
+  return `+${digits}`;
+}
+
+function buildQrMatrix(payload) {
+  const size = 21;
+  let hash = 2166136261;
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  const cells = [];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const inFinder =
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= size - 7) ||
+        (r >= size - 7 && c < 7);
+      let dark = false;
+      if (inFinder) {
+        const lr = r >= size - 7 ? r - (size - 7) : r;
+        const lc = c >= size - 7 ? c - (size - 7) : c;
+        dark =
+          lr === 0 ||
+          lr === 6 ||
+          lc === 0 ||
+          lc === 6 ||
+          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else {
+        const mix = (hash ^ (r * 37 + c * 17) ^ ((r * c) % 13)) >>> 0;
+        dark = mix % 3 === 0;
+      }
+      cells.push(dark);
+    }
+  }
+  return { size, cells };
+}
+
+function EyeIcon({ hidden }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+      {hidden && <path d="M4 20 20 4" />}
+    </svg>
+  );
+}
 
 function PopularServiceIcon({ kind }) {
   const props = {
@@ -83,18 +158,204 @@ function PopularServiceIcon({ kind }) {
   }
 }
 
+function HomeModal({ open, title, subtitle, onClose, children }) {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="lg-sheet-backdrop vp-modal-center-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div
+        className="lg-sheet vp-modal-center-sheet vp-profile-modal-sheet"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="lg-sheet-handle" />
+        <div className="vp-modal-head">
+          <div>
+            <div className="vp-modal-title">{title}</div>
+            {subtitle && <div className="vp-modal-sub">{subtitle}</div>}
+          </div>
+          <button type="button" className="lg-back-pill" onClick={onClose}>
+            Tutup
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export default function HomeView({
   wallet,
   transactions = [],
-  hideBalance = false,
+  hideBalance: hideBalanceProp,
   onToggleHideBalance,
   onOpenTopUp,
   onOpenSend,
+  onSendTransfer,
   onOpenQris,
   onOpenService,
   onOpenHistory,
   onOpenTxDetail,
+  onNotice,
 }) {
+  const [localHideBalance, setLocalHideBalance] = useState(readLocalHideBalance);
+  const [fallbackModal, setFallbackModal] = useState(null);
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [sendNote, setSendNote] = useState('');
+  const [sendError, setSendError] = useState('');
+
+  useEffect(() => {
+    if (typeof hideBalanceProp === 'boolean') {
+      setLocalHideBalance(hideBalanceProp);
+    }
+  }, [hideBalanceProp]);
+
+  const hideBalance =
+    typeof hideBalanceProp === 'boolean' ? hideBalanceProp : localHideBalance;
+
+  const accountId = wallet?.walletId || PERMANENT_ACCOUNT_ID;
+  const ownerName = wallet?.owner || 'Vanz';
+  const normalizedPhone = normalizePhone(wallet?.phone);
+  const permanentQrisPayload = `VERSEPAY|QRIS|${accountId}|${normalizedPhone}`;
+  const qrMatrix = useMemo(
+    () => buildQrMatrix(permanentQrisPayload),
+    [permanentQrisPayload]
+  );
+
+  function handleToggleBalanceVisibility() {
+    const next = !hideBalance;
+    setLocalHideBalance(next);
+    try {
+      window.localStorage.setItem(HIDE_BALANCE_KEY, next ? '1' : '0');
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+    onToggleHideBalance?.(next);
+  }
+
+  function handleOpenSendClick() {
+    if (typeof onOpenSend === 'function') {
+      onOpenSend();
+      return;
+    }
+    setSendError('');
+    setFallbackModal('send');
+  }
+
+  function handleOpenQrisClick() {
+    if (typeof onOpenQris === 'function') {
+      onOpenQris();
+      return;
+    }
+    setFallbackModal('qris');
+  }
+
+  async function handleCopyAccountId() {
+    try {
+      await navigator.clipboard?.writeText(accountId);
+      onNotice?.(`ID ${accountId} disalin`);
+    } catch {
+      onNotice?.(`ID: ${accountId}`);
+    }
+  }
+
+  function handleSaveQrImage() {
+    if (typeof document === 'undefined') return;
+    const cellPx = 14;
+    const pad = 28;
+    const sizePx = qrMatrix.size * cellPx + pad * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = sizePx;
+    canvas.height = sizePx + 74;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    qrMatrix.cells.forEach((dark, idx) => {
+      if (!dark) return;
+      const r = Math.floor(idx / qrMatrix.size);
+      const c = idx % qrMatrix.size;
+      ctx.fillStyle = '#0b1324';
+      ctx.fillRect(pad + c * cellPx, pad + r * cellPx, cellPx, cellPx);
+    });
+
+    const badgeSize = 54;
+    const badgeX = (sizePx - badgeSize) / 2;
+    const badgeY = (sizePx - badgeSize) / 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(badgeX - 4, badgeY - 4, badgeSize + 8, badgeSize + 8);
+    ctx.fillStyle = '#0066e3';
+    ctx.fillRect(badgeX, badgeY, badgeSize, badgeSize);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VP', sizePx / 2, sizePx / 2 + 1);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(ownerName, sizePx / 2, sizePx + 24);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 14px sans-serif';
+    ctx.fillText(`${accountId} • ${normalizedPhone}`, sizePx / 2, sizePx + 50);
+
+    const link = document.createElement('a');
+    link.download = `VersePay-QRIS-${accountId}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    onNotice?.('Gambar QRIS disimpan');
+  }
+
+  function handleSubmitFallbackSend(e) {
+    e.preventDefault();
+    const cleanPhone = normalizePhone(recipientPhone);
+    const numericAmount = Number(String(sendAmount || '').replace(/\D/g, ''));
+
+    if (!cleanPhone || cleanPhone.length < 10) {
+      setSendError('Masukkan nomor HP tujuan VersePay yang valid.');
+      return;
+    }
+    if (!numericAmount || numericAmount < 1000) {
+      setSendError('Nominal transfer minimal Rp 1.000.');
+      return;
+    }
+    if (numericAmount > balance) {
+      setSendError('Saldo VersePay tidak mencukupi.');
+      return;
+    }
+
+    setSendError('');
+    onSendTransfer?.({
+      recipient: cleanPhone,
+      amount: numericAmount,
+      note: sendNote.trim() || 'Transfer Sesama VersePay',
+    });
+    setRecipientPhone('');
+    setSendAmount('');
+    setSendNote('');
+    setFallbackModal(null);
+    onNotice?.(`Permintaan kirim ${formatIDR(numericAmount)} ke ${cleanPhone} diproses`);
+  }
+
   const balance = Number(wallet?.balance || 0);
   const ratio = Math.max(0, Math.min(1, balance / MAX_WALLET_BALANCE));
   const remainingTopUp = Math.max(0, MAX_WALLET_BALANCE - balance);
@@ -102,28 +363,33 @@ export default function HomeView({
 
   return (
     <div className="lg-view-enter">
-      <div className="lg-detail-topbar">
-        <div>
-          <h1 className="lg-large-title">VersePay</h1>
-          <p className="lg-subtitle">Halo, {wallet?.owner || 'Vanz'}</p>
-        </div>
-        <button type="button" className="lg-link-btn" onClick={onToggleHideBalance}>
-          {hideBalance ? 'Tampilkan' : 'Sembunyikan'}
-        </button>
+      <div>
+        <h1 className="lg-large-title">VersePay</h1>
+        <p className="lg-subtitle">Halo, {ownerName}</p>
       </div>
 
       <section className="lg-balance-card">
         <div style={{ fontSize: 12, opacity: 0.9, fontWeight: 700 }}>
-          Saldo Aktif • {wallet?.walletId || 'VP-8820-9012'}
+          Saldo Aktif • {accountId}
         </div>
-        <div className="lg-balance-amount">
-          {hideBalance ? 'Rp •••••••' : formatIDR(balance)}
+        <div className="vp-home-balance-row">
+          <div className="lg-balance-amount">
+            {hideBalance ? 'Rp •••••••' : formatIDR(balance)}
+          </div>
+          <button
+            type="button"
+            className="vp-home-eye-btn"
+            aria-label={hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+            onClick={handleToggleBalanceVisibility}
+          >
+            <EyeIcon hidden={hideBalance} />
+          </button>
         </div>
         <div className="lg-balance-actions">
           <button type="button" className="lg-quick-btn" onClick={onOpenTopUp}>
             + Top Up QRIS
           </button>
-          <button type="button" className="lg-quick-btn" onClick={onOpenSend}>
+          <button type="button" className="lg-quick-btn" onClick={handleOpenSendClick}>
             Kirim Saldo
           </button>
         </div>
@@ -223,9 +489,90 @@ export default function HomeView({
         </div>
       </section>
 
-      <button type="button" className="lg-btn-secondary" onClick={onOpenQris}>
+      <button type="button" className="lg-btn-secondary" onClick={handleOpenQrisClick}>
         Buka QRIS Saya
       </button>
+
+      <HomeModal
+        open={fallbackModal === 'qris'}
+        title="QRIS Saya"
+        subtitle="Kode QR permanen berbasis ID & nomor akun"
+        onClose={() => setFallbackModal(null)}
+      >
+        <div className="vp-qris-card">
+          <div className="vp-qr-id-box">{accountId}</div>
+          <div className="vp-qris-merchant">{ownerName}</div>
+          <div className="vp-qris-meta">{normalizedPhone}</div>
+          <div className="lg-qr-frame">
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${qrMatrix.size}, 9px)`,
+                gap: 0,
+                width: qrMatrix.size * 9,
+                height: qrMatrix.size * 9,
+              }}
+            >
+              {qrMatrix.cells.map((dark, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: 9,
+                    height: 9,
+                    background: dark ? '#0b1324' : '#ffffff',
+                  }}
+                />
+              ))}
+            </div>
+            <div className="lg-qr-center-badge">VP</div>
+          </div>
+          <div className="vp-qris-payload">{permanentQrisPayload}</div>
+          <div className="vp-modal-actions-2" style={{ width: '100%' }}>
+            <button type="button" className="lg-btn-secondary" onClick={handleSaveQrImage}>
+              Simpan Gambar QR
+            </button>
+            <button type="button" className="lg-btn-primary" onClick={handleCopyAccountId}>
+              Salin ID
+            </button>
+          </div>
+        </div>
+      </HomeModal>
+
+      <HomeModal
+        open={fallbackModal === 'send'}
+        title="Kirim Saldo"
+        subtitle="Transfer khusus sesama pengguna VersePay"
+        onClose={() => setFallbackModal(null)}
+      >
+        <form onSubmit={handleSubmitFallbackSend} className="vp-modal-form">
+          <input
+            type="tel"
+            className="lg-input"
+            placeholder="Nomor HP penerima (contoh: 081234567890)"
+            value={recipientPhone}
+            onChange={(e) => setRecipientPhone(e.target.value)}
+          />
+          <input
+            type="number"
+            min={1000}
+            className="lg-input"
+            placeholder="Nominal (Rp)"
+            value={sendAmount}
+            onChange={(e) => setSendAmount(e.target.value)}
+          />
+          <input
+            type="text"
+            className="lg-input"
+            placeholder="Catatan (opsional)"
+            value={sendNote}
+            onChange={(e) => setSendNote(e.target.value)}
+          />
+          {sendError && <div className="lg-dana-error">{sendError}</div>}
+          <button type="submit" className="lg-btn-primary">
+            Lanjutkan Kirim Saldo
+          </button>
+        </form>
+      </HomeModal>
     </div>
   );
 }

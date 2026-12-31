@@ -26,11 +26,17 @@ function readTabFromHash() {
 
 function readInitialHideBalance() {
   if (typeof window === 'undefined') return false;
-  try { return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1'; } catch { return false; }
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 function createIdempotencyKey() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
   return `vp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -56,7 +62,13 @@ export default function App() {
   const wallet = demoState.wallet;
   const transactions = demoState.transactions;
 
-  const hasModalOpen = topUpOpen || transferOpen || Boolean(confirmTx) || Boolean(pendingSecurityTx) || Boolean(receipt) || domModalOpen;
+  const hasModalOpen =
+    topUpOpen ||
+    transferOpen ||
+    Boolean(confirmTx) ||
+    Boolean(pendingSecurityTx) ||
+    Boolean(receipt) ||
+    domModalOpen;
   const hideNav = !demoState.loggedIn || hasModalOpen || historyDetailOpen || paymentsSubOpen;
 
   function showToast(message) {
@@ -69,19 +81,32 @@ export default function App() {
   function handleToggleHideBalance(nextValue) {
     setHideBalance((prev) => {
       const resolved = typeof nextValue === 'boolean' ? nextValue : !prev;
-      try { window.localStorage.setItem(HIDE_BALANCE_KEY, resolved ? '1' : '0'); } catch {}
+      try {
+        window.localStorage.setItem(HIDE_BALANCE_KEY, resolved ? '1' : '0');
+      } catch {}
       return resolved;
     });
   }
 
-  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
-    const checkDomOverlays = () => setDomModalOpen(Boolean(document.querySelector('[role="dialog"], .lg-sheet-backdrop, .lg-modal-backdrop')));
+    const checkDomOverlays = () => {
+      setDomModalOpen(
+        Boolean(document.querySelector('[role="dialog"], .lg-sheet-backdrop, .lg-modal-backdrop'))
+      );
+    };
     checkDomOverlays();
     const observer = new MutationObserver(checkDomOverlays);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'aria-modal'] });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'open', 'aria-modal'],
+    });
     return () => observer.disconnect();
   }, [activeTab, demoState.loggedIn]);
 
@@ -96,21 +121,39 @@ export default function App() {
   }, [hideNav]);
 
   function navigateTab(nextTab, { pushHistory = true } = {}) {
+    setTransferOpen(false);
     setHistoryDetailOpen(false);
     setPaymentsSubOpen(false);
     if (nextTab !== 'history') setSelectedHistoryTx(null);
     setActiveTab(nextTab);
     if (typeof window !== 'undefined' && pushHistory) {
       const nextHash = `#vp-tab=${nextTab}`;
-      if (window.location.hash !== nextHash) window.history.pushState({ vpTab: nextTab }, '', nextHash);
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ vpTab: nextTab }, '', nextHash);
+      }
     }
   }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPopState = () => {
+      setTransferOpen(false);
+      setHistoryDetailOpen(false);
+      setPaymentsSubOpen(false);
+      setActiveTab(readTabFromHash());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [wRes, tRes] = await Promise.all([api.get('/api/wallet/me'), api.get('/api/transactions')]);
+        const [wRes, tRes] = await Promise.all([
+          api.get('/api/wallet/me'),
+          api.get('/api/transactions'),
+        ]);
         if (!active) return;
         const wData = wRes?.data;
         const tItems = tRes?.data?.items;
@@ -123,7 +166,9 @@ export default function App() {
         }
       } catch {}
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleConfirmTopUp(val) {
@@ -137,8 +182,20 @@ export default function App() {
     setSubmittingTx(true);
 
     try {
-      try { await api.post('/api/transactions/send', { amount, type: 'TOP_UP', recipient: 'QRIS Top-Up', note: 'Top-Up Saldo' }, { headers: { 'Idempotency-Key': key } }); } catch {}
-      const res = applyDemoTransaction(demoState, { amount, type: 'TOP_UP', recipient: 'QRIS Top-Up', note: 'Top-Up Saldo', authMethod: 'qris' });
+      try {
+        await api.post(
+          '/api/transactions/send',
+          { amount, type: 'TOP_UP', recipient: 'QRIS Top-Up', note: 'Top-Up Saldo' },
+          { headers: { 'Idempotency-Key': key } }
+        );
+      } catch {}
+      const res = applyDemoTransaction(demoState, {
+        amount,
+        type: 'TOP_UP',
+        recipient: 'QRIS Top-Up',
+        note: 'Top-Up Saldo',
+        authMethod: 'qris',
+      });
       if (res.ok) {
         setDemoState(res.state);
         setTopUpOpen(false);
@@ -156,6 +213,7 @@ export default function App() {
     const numericAmount = Number(tx?.amount || 0);
     if (numericAmount <= 0) return showToast('Nominal transaksi tidak valid.');
     if (Number(wallet.balance || 0) < numericAmount) return showToast('Saldo tidak mencukupi.');
+    setTransferOpen(false);
     setConfirmTx({
       idempotencyKey: createIdempotencyKey(),
       recipient: tx.recipient,
@@ -182,16 +240,41 @@ export default function App() {
     try {
       let apiTxId = '';
       try {
-        const apiRes = await api.post('/api/transactions/send', { amount: -Math.abs(Number(tx.amount)), adminFee: Number(tx.adminFee || 0), recipient: tx.recipient, note: tx.note, authMethod }, { headers: { 'Idempotency-Key': key } });
+        const apiRes = await api.post(
+          '/api/transactions/send',
+          {
+            amount: -Math.abs(Number(tx.amount)),
+            adminFee: Number(tx.adminFee || 0),
+            recipient: tx.recipient,
+            note: tx.note,
+            authMethod,
+          },
+          { headers: { 'Idempotency-Key': key } }
+        );
         apiTxId = apiRes?.data?.transaction?.id || '';
       } catch {}
 
-      const res = applyDemoTransaction(demoState, { amount: -Math.abs(Number(tx.amount)), adminFee: Number(tx.adminFee || 0), recipient: tx.recipient, note: tx.note, category: tx.source, authMethod });
+      const res = applyDemoTransaction(demoState, {
+        amount: -Math.abs(Number(tx.amount)),
+        adminFee: Number(tx.adminFee || 0),
+        recipient: tx.recipient,
+        note: tx.note,
+        category: tx.source,
+        authMethod,
+      });
       if (!res.ok) return showToast(res.message);
 
       setDemoState(res.state);
       showToast(`${tx.note} ke ${tx.recipient} berhasil`);
-      setReceipt({ id: apiTxId || res.transaction.id, recipient: tx.recipient, amount: Number(tx.amount), adminFee: Number(tx.adminFee || 0), note: tx.note, authMethod, createdAt: res.transaction.createdAt });
+      setReceipt({
+        id: apiTxId || res.transaction.id,
+        recipient: tx.recipient,
+        amount: Number(tx.amount),
+        adminFee: Number(tx.adminFee || 0),
+        note: tx.note,
+        authMethod,
+        createdAt: res.transaction.createdAt,
+      });
     } finally {
       inFlightKeysRef.current.delete(key);
       setSubmittingTx(false);
@@ -200,8 +283,11 @@ export default function App() {
 
   async function handleGenerateQr(amount) {
     const val = Number(amount || 0);
-    const nextPayload = val > 0 ? `VERSEPAY|${wallet.walletId}|DYNAMIC|${val}` : `VERSEPAY|${wallet.walletId}|STATIC`;
-    try { await api.post('/api/wallet/qr', { amount: val }); } catch {}
+    const nextPayload =
+      val > 0 ? `VERSEPAY|${wallet.walletId}|DYNAMIC|${val}` : `VERSEPAY|${wallet.walletId}|STATIC`;
+    try {
+      await api.post('/api/wallet/qr', { amount: val });
+    } catch {}
     setDemoState((prev) => {
       const next = { ...prev, wallet: { ...prev.wallet, qrPayload: nextPayload, qrAmount: val } };
       saveDemoState(next);
@@ -212,7 +298,14 @@ export default function App() {
 
   function handleScanPay(payload, amount = 15000) {
     const numericAmount = Number(amount || 15000);
-    handleRequestSecurity({ recipient: payload, amount: numericAmount, baseAmount: numericAmount, adminFee: 0, note: 'Pembayaran QRIS', source: 'qris' });
+    handleRequestSecurity({
+      recipient: payload,
+      amount: numericAmount,
+      baseAmount: numericAmount,
+      adminFee: 0,
+      note: 'Pembayaran QRIS',
+      source: 'qris',
+    });
   }
 
   function updateDemoField(updater) {
@@ -223,7 +316,13 @@ export default function App() {
     });
   }
 
-  const toastNode = notice ? <div className="lg-toast-wrap" role="status"><button type="button" className="lg-toast" onClick={() => setNotice('')}>{notice}</button></div> : null;
+  const toastNode = notice ? (
+    <div className="lg-toast-wrap" role="status">
+      <button type="button" className="lg-toast" onClick={() => setNotice('')}>
+        {notice}
+      </button>
+    </div>
+  ) : null;
 
   if (!demoState.loggedIn) {
     return (
@@ -240,7 +339,11 @@ export default function App() {
                 loggedIn: true,
                 pin,
                 registeredPhones: Array.from(new Set([...(prev.registeredPhones || []), phone])),
-                wallet: { ...prev.wallet, phone, owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner },
+                wallet: {
+                  ...prev.wallet,
+                  phone,
+                  owner: mode === 'register' ? `Pengguna ${phone.slice(-4)}` : prev.wallet.owner,
+                },
               }));
               navigateTab('home');
             }}
@@ -265,18 +368,49 @@ export default function App() {
             onOpenQris={() => navigateTab('qris')}
             onSendTransfer={handleRequestSecurity}
             onOpenService={(svcId) => {
-              setPaymentSeed(svcId === 'all' || svcId === 'ppob' ? null : svcId === 'dana' || svcId === 'gopay' ? `ewallet:${svcId}` : svcId === 'game' ? 'game:ff' : `ppob:${svcId}`);
+              setPaymentSeed(
+                svcId === 'all' || svcId === 'ppob'
+                  ? null
+                  : svcId === 'dana' || svcId === 'gopay'
+                    ? `ewallet:${svcId}`
+                    : svcId === 'game'
+                      ? 'game:ff'
+                      : `ppob:${svcId}`
+              );
               setPaymentsSubOpen(true);
               navigateTab('payments');
             }}
-            onOpenHistory={() => { setSelectedHistoryTx(null); navigateTab('history'); }}
-            onOpenTxDetail={(tx) => { setSelectedHistoryTx(tx || null); navigateTab('history'); }}
+            onOpenHistory={() => {
+              setSelectedHistoryTx(null);
+              navigateTab('history');
+            }}
+            onOpenTxDetail={(tx) => {
+              setSelectedHistoryTx(tx || null);
+              navigateTab('history');
+            }}
             onNotice={showToast}
           />
         )}
-        {activeTab === 'history' && <HistoryView transactions={transactions} initialTx={selectedHistoryTx} onClearInitialTx={() => setSelectedHistoryTx(null)} onRepeatTransaction={handleRequestSecurity} onDetailVisibilityChange={setHistoryDetailOpen} onNotice={showToast} />}
-        {activeTab === 'qris' && <QrisView wallet={wallet} onGenerateQr={handleGenerateQr} onScanPay={handleScanPay} />}
-        {activeTab === 'payments' && <PaymentsView initialService={paymentSeed} onPayService={handleRequestSecurity} onSubMenuChange={setPaymentsSubOpen} />}
+        {activeTab === 'history' && (
+          <HistoryView
+            transactions={transactions}
+            initialTx={selectedHistoryTx}
+            onClearInitialTx={() => setSelectedHistoryTx(null)}
+            onRepeatTransaction={handleRequestSecurity}
+            onDetailVisibilityChange={setHistoryDetailOpen}
+            onNotice={showToast}
+          />
+        )}
+        {activeTab === 'qris' && (
+          <QrisView wallet={wallet} onGenerateQr={handleGenerateQr} onScanPay={handleScanPay} />
+        )}
+        {activeTab === 'payments' && (
+          <PaymentsView
+            initialService={paymentSeed}
+            onPayService={handleRequestSecurity}
+            onSubMenuChange={setPaymentsSubOpen}
+          />
+        )}
         {activeTab === 'profile' && (
           <ProfileView
             wallet={wallet}
@@ -284,21 +418,64 @@ export default function App() {
             biometricEnabled={demoState.biometricEnabled}
             notificationsEnabled={demoState.notificationsEnabled}
             language={demoState.language}
-            onUpdateProfile={({ owner, phone }) => { updateDemoField((prev) => ({ ...prev, wallet: { ...prev.wallet, owner, phone } })); showToast('Profil diperbarui'); }}
-            onChangePin={(nextPin) => { updateDemoField((prev) => ({ ...prev, pin: nextPin })); showToast('PIN diubah'); }}
-            onToggleBiometric={(val) => updateDemoField((prev) => ({ ...prev, biometricEnabled: val }))}
-            onToggleNotifications={(val) => updateDemoField((prev) => ({ ...prev, notificationsEnabled: val }))}
-            onChangeLanguage={(lang) => updateDemoField((prev) => ({ ...prev, language: lang }))}
+            onUpdateProfile={({ owner, phone }) => {
+              updateDemoField((prev) => ({
+                ...prev,
+                wallet: { ...prev.wallet, owner, phone },
+              }));
+              showToast('Profil diperbarui');
+            }}
+            onChangePin={(nextPin) => {
+              updateDemoField((prev) => ({ ...prev, pin: nextPin }));
+              showToast('PIN diubah');
+            }}
+            onToggleBiometric={(val) =>
+              updateDemoField((prev) => ({ ...prev, biometricEnabled: val }))
+            }
+            onToggleNotifications={(val) =>
+              updateDemoField((prev) => ({ ...prev, notificationsEnabled: val }))
+            }
+            onChangeLanguage={(lang) =>
+              updateDemoField((prev) => ({ ...prev, language: lang }))
+            }
             onLogout={() => updateDemoField((prev) => ({ ...prev, loggedIn: false }))}
             onNotice={showToast}
           />
         )}
       </div>
 
-      <TopUpModal open={topUpOpen} balance={wallet.balance} walletId={wallet.walletId} onClose={() => setTopUpOpen(false)} onConfirm={handleConfirmTopUp} onConfirmPaid={handleConfirmTopUp} />
-      <TransferModal open={transferOpen} onClose={() => setTransferOpen(false)} onRequestSecurity={handleRequestSecurity} />
-      <ConfirmTxModal open={Boolean(confirmTx)} draftTx={confirmTx} currentBalance={wallet.balance} submitting={submittingTx} onClose={() => setConfirmTx(null)} onConfirm={handleProceedToPin} />
-      <SecurityPinModal open={Boolean(pendingSecurityTx)} pendingTx={pendingSecurityTx} expectedPin={demoState.pin} biometricEnabled={demoState.biometricEnabled} onClose={() => setPendingSecurityTx(null)} onVerified={handleSecurityVerified} />
+      <TopUpModal
+        open={topUpOpen}
+        balance={wallet.balance}
+        walletId={wallet.walletId}
+        onClose={() => setTopUpOpen(false)}
+        onConfirm={handleConfirmTopUp}
+        onConfirmPaid={handleConfirmTopUp}
+      />
+      <TransferModal
+        open={transferOpen}
+        fullScreen
+        balance={wallet.balance}
+        transactions={transactions}
+        onClose={() => setTransferOpen(false)}
+        onRequestSecurity={handleRequestSecurity}
+      />
+      <ConfirmTxModal
+        open={Boolean(confirmTx)}
+        draftTx={confirmTx}
+        currentBalance={wallet.balance}
+        submitting={submittingTx}
+        onClose={() => setConfirmTx(null)}
+        onConfirm={handleProceedToPin}
+      />
+      <SecurityPinModal
+        open={Boolean(pendingSecurityTx)}
+        pendingTx={pendingSecurityTx}
+        expectedPin={demoState.pin}
+        biometricEnabled={demoState.biometricEnabled}
+        onClose={() => setPendingSecurityTx(null)}
+        onVerified={handleSecurityVerified}
+      />
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
       {!hideNav && <LiquidGlassNav activeTab={activeTab} onChange={navigateTab} />}
     </div>

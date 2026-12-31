@@ -20,10 +20,21 @@ import {
   saveDemoState,
 } from './utils/demoLedger';
 
+const HIDE_BALANCE_KEY = 'versepay_hide_balance_v1';
+
 function readTabFromHash() {
   if (typeof window === 'undefined') return 'home';
   const match = window.location.hash.match(/vp-tab=(home|history|qris|payments|profile)/);
   return match ? match[1] : 'home';
+}
+
+function readInitialHideBalance() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 function createIdempotencyKey() {
@@ -36,6 +47,7 @@ function createIdempotencyKey() {
 export default function App() {
   const [demoState, setDemoState] = useState(() => loadDemoState());
   const [activeTab, setActiveTab] = useState(() => readTabFromHash());
+  const [hideBalance, setHideBalance] = useState(() => readInitialHideBalance());
   const [paymentSeed, setPaymentSeed] = useState(null);
   const [selectedHistoryTx, setSelectedHistoryTx] = useState(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -75,6 +87,18 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => {
       setNotice('');
     }, 2800);
+  }
+
+  function handleToggleHideBalance(nextValue) {
+    setHideBalance((prev) => {
+      const resolved = typeof nextValue === 'boolean' ? nextValue : !prev;
+      try {
+        window.localStorage.setItem(HIDE_BALANCE_KEY, resolved ? '1' : '0');
+      } catch {
+        // Abaikan jika storage diblokir
+      }
+      return resolved;
+    });
   }
 
   useEffect(() => {
@@ -430,13 +454,15 @@ export default function App() {
           <HomeView
             wallet={wallet}
             transactions={transactions}
+            hideBalance={hideBalance}
+            onToggleHideBalance={handleToggleHideBalance}
             onOpenTopUp={() => setTopUpOpen(true)}
             onOpenSend={() => setTransferOpen(true)}
             onOpenTransfer={() => setTransferOpen(true)}
             onOpenQris={() => navigateTab('qris')}
             onSendTransfer={handleRequestSecurity}
             onOpenService={(svcId) => {
-              if (svcId === 'all') {
+              if (svcId === 'all' || svcId === 'ppob') {
                 setPaymentSeed(null);
               } else if (svcId === 'dana' || svcId === 'gopay') {
                 setPaymentSeed(`ewallet:${svcId}`);

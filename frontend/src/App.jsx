@@ -431,7 +431,10 @@ export default function App() {
             wallet={wallet}
             transactions={transactions}
             onOpenTopUp={() => setTopUpOpen(true)}
+            onOpenSend={() => setTransferOpen(true)}
             onOpenTransfer={() => setTransferOpen(true)}
+            onOpenQris={() => navigateTab('qris')}
+            onSendTransfer={handleRequestSecurity}
             onOpenService={(svcId) => {
               if (svcId === 'all') {
                 setPaymentSeed(null);
@@ -449,10 +452,15 @@ export default function App() {
               setSelectedHistoryTx(null);
               navigateTab('history');
             }}
+            onOpenTxDetail={(tx) => {
+              setSelectedHistoryTx(tx || null);
+              navigateTab('history');
+            }}
             onSelectTx={(tx) => {
               setSelectedHistoryTx(tx || null);
               navigateTab('history');
             }}
+            onNotice={showToast}
           />
         )}
 

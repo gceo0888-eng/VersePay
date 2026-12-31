@@ -207,11 +207,13 @@ export default function HomeView({
   onToggleHideBalance,
   onOpenTopUp,
   onOpenSend,
+  onOpenTransfer,
   onSendTransfer,
   onOpenQris,
   onOpenService,
   onOpenHistory,
   onOpenTxDetail,
+  onSelectTx,
   onNotice,
 }) {
   const [localHideBalance, setLocalHideBalance] = useState(readLocalHideBalance);
@@ -253,6 +255,10 @@ export default function HomeView({
   function handleOpenSendClick() {
     if (typeof onOpenSend === 'function') {
       onOpenSend();
+      return;
+    }
+    if (typeof onOpenTransfer === 'function') {
+      onOpenTransfer();
       return;
     }
     setSendError('');
@@ -347,7 +353,10 @@ export default function HomeView({
     onSendTransfer?.({
       recipient: cleanPhone,
       amount: numericAmount,
+      baseAmount: numericAmount,
+      adminFee: 0,
       note: sendNote.trim() || 'Transfer Sesama VersePay',
+      source: 'transfer',
     });
     setRecipientPhone('');
     setSendAmount('');
@@ -467,7 +476,7 @@ export default function HomeView({
                   key={tx.id}
                   type="button"
                   className="lg-row vp-tx-row"
-                  onClick={() => onOpenTxDetail?.(tx)}
+                  onClick={() => (onOpenTxDetail || onSelectTx)?.(tx)}
                 >
                   <div className="vp-tx-left">
                     <div className="vp-tx-title truncate">{tx.title || tx.note || 'Transaksi'}</div>
